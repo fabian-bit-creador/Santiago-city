@@ -3,7 +3,7 @@ import * as T from 'three';
 import { Gente, POSES, Q, H, aspecto, crearLook, mezclar } from './personas.js';
 import { S, OBJ } from '../mundo/obrero.js';
 import { Pieza, METAL, LUZ } from '../mundo/piezas.js';
-import { materialPiezas } from '../mundo/materiales.js';
+import { materialPiezas, ORDEN_MOVIL } from '../mundo/materiales.js';
 import { frase } from './frases.js';
 
 const A = {}, B = {}, P = { x: 0, z: 0 }, SAL = {}, SUE = {}, lim = (v, a, b) => (v < a ? a : v > b ? b : v), az = Math.random, de = (l) => l[Math.floor(az() * l.length)];
@@ -24,7 +24,7 @@ const OBJETOS = {
 export class Gentio {
   constructor(j) {
     this.j = j; const n = j.mundo.cal.nombre; this.cap = n === 'baja' ? 44 : n === 'media' ? 80 : 120; this.meta = n === 'baja' ? 18 : n === 'media' ? 36 : 62; this.factor = 1; this.lista = []; this.id = 0; this.t = 0; this.prox = 0; this.puestos = new Map(); this.detalle = n === 'baja' ? 12 : n === 'media' ? 22 : 34;
-    this.lote = new Gente(j.mundo.cerca, this.cap, n === 'baja' ? 0 : n === 'media' ? 1 : 2); this.obj = {}; const mat = materialPiezas({ clave: 'mano' }); for (const [k, [f]] of Object.entries(OBJETOS)) { const p = new Pieza(); f(p); const m = new T.InstancedMesh(p.geo(), mat, 28); m.frustumCulled = false; m.castShadow = n !== 'baja'; m.count = 0; m.visible = false; j.mundo.cerca.add(m); this.obj[k] = m; }
+    this.lote = new Gente(j.mundo.cerca, this.cap, n === 'baja' ? 0 : n === 'media' ? 1 : 2); this.obj = {}; const mat = materialPiezas({ clave: 'mano' }); for (const [k, [f]] of Object.entries(OBJETOS)) { const p = new Pieza(); f(p); const m = new T.InstancedMesh(p.geo(), mat, 28); m.frustumCulled = false; m.castShadow = n !== 'baja'; m.count = 0; m.visible = false; m.renderOrder = ORDEN_MOVIL; j.mundo.cerca.add(m); this.obj[k] = m; }
   }
 
   // ------------------------------------------------------------ altas y bajas
@@ -47,10 +47,14 @@ export class Gentio {
   #tipoCalle(nv) { const r = az(), n = this.j.noche; if (nv === 3) return r < .3 && !n ? 'oficina' : r < .68 ? 'vecino' : r < .86 ? 'joven' : r < .97 ? 'mayor' : 'obrero'; if (nv === 2) return r < .24 && !n ? 'oficina' : r < .72 ? 'vecino' : r < .86 ? 'joven' : 'mayor'; return r < .5 ? 'vecino' : r < .74 ? 'joven' : r < .88 ? 'mayor' : r < .93 ? 'obrero' : r < .96 ? 'feriante' : 'hincha'; }
 
   #poblar() {
-    const j = this.j, f = j.foco, T0 = j.red.tramos; if (j.sinGente || !T0.length || f.y - j.ciudad.terreno(f.x, f.z) > 90) return; const h = j.hora, dia = h < 6 ? .2 : h < 7.5 ? .55 : h < 21 ? 1 : h < 23 ? .6 : .32, nv = j.nivelEn(f.x, f.z), meta = this.meta * this.factor * dia * (nv === 3 ? 1.25 : nv === 4 ? .35 : 1) * (j.clima.lluvia > .3 ? .5 : 1); let n = 0; for (const p of this.lista) if (p.amb) n++; if (n >= meta) return;
+    const j = this.j, f = j.foco, T0 = j.red.tramos; if (j.sinGente || !T0.length || f.y - j.ciudad.terreno(f.x, f.z) > 90) return;
     const visto = (x, z, r) => { const dx = x - f.x, dz = z - f.z; return dx * j.mira.x + dz * j.mira.z > r * .3 && r < (j.apurado ? 0 : 62); };
+    const lejos = (c) => Math.abs(c.x0 + 256 - f.x) > 380 || Math.abs(c.z0 + 256 - f.z) > 380, h = j.hora, dia = h < 6 ? .2 : h < 7.5 ? .55 : h < 21 ? 1 : h < 23 ? .6 : .32, nv = j.nivelEn(f.x, f.z), meta = this.meta * this.factor * dia * (nv === 3 ? 1.25 : nv === 4 ? .35 : 1) * (j.clima.lluvia > .3 ? .5 : 1); let n = 0; for (const p of this.lista) if (p.amb) n++;
+    // Los kioscos atienden siempre de día
+    if (h > 7 && h < 22) for (const [c, l] of this.puestos) { if (lejos(c)) continue; for (const q of l) { if (q.t !== OBJ.KIOSCO || !q.libre) continue; const r = Math.hypot(q.x - f.x, q.z - f.z); if (r > 100 || r < (j.apurado ? 3 : 20) || visto(q.x, q.z, r)) continue; this.#ocupar(q); return; } }
+    if (n >= meta) return;
     // Puestos: paraderos, bancas y kioscos
-    if (az() < .45) for (const [c, l] of this.puestos) { if (Math.abs(c.x0 + 256 - f.x) > 380 || Math.abs(c.z0 + 256 - f.z) > 380) continue; const q = de(l); if (!q.libre || q.az > (q.t === OBJ.KIOSCO ? (h > 7 && h < 22 ? 1 : 0) : q.t === OBJ.PARADERO ? .85 * dia : .4 * dia)) continue; const r = Math.hypot(q.x - f.x, q.z - f.z); if (r > 105 || r < (j.apurado ? 3 : 24) || visto(q.x, q.z, r)) continue; this.#ocupar(q); return; }
+    if (az() < .45) for (const [c, l] of this.puestos) { if (lejos(c)) continue; const q = de(l); if (!q.libre || q.t === OBJ.KIOSCO || q.az > (q.t === OBJ.PARADERO ? .85 : .4) * dia) continue; const r = Math.hypot(q.x - f.x, q.z - f.z); if (r > 105 || r < (j.apurado ? 3 : 24) || visto(q.x, q.z, r)) continue; this.#ocupar(q); return; }
     for (let i = 0; i < 14; i++) {
       const t = de(T0); if (t.cl < 2 || t.L < 9 || t.alto || az() > [0, 0, .45, .7, .9, 1, .55, .3, 1, 1][t.cl] * Math.min(1, t.L / 45)) continue; const s = 2 + az() * (t.L - 4), lado = az() < .5 ? 1 : -1, off = this.vereda(t, lado); if (off === null) continue; j.red.punto(t, s, A); const x = A.x - A.tz * off * lado, z = A.z + A.tx * off * lado, r = Math.hypot(x - f.x, z - f.z); if (r > 108 || r < (j.apurado ? 5 : 26) || visto(x, z, r)) continue; const nb = j.nivelEn(x, z), u = az();
       if (u < .7) { const d = az() < .5 ? 1 : -1, p = this.#caminante(t, d, d > 0 ? s : t.L - s, lado * d, nb); if (az() < .26) { const q = this.#caminante(t, d, d > 0 ? s : t.L - s, lado * d, nb); q.paso = p.paso; q.jit = p.jit > 0 ? p.jit - .75 : p.jit + .75; q.par = p; } }

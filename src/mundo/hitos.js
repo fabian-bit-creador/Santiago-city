@@ -162,6 +162,8 @@ export class Hitos {
     // La boca de metro se acomoda en la vereda libre más cercana cuando su celda está cargada
     if (this.mv !== this.ciudad.version) { this.mv = this.ciudad.version; for (const e of this.estaciones) { if (e.listo || Math.abs(e.x - x) > 500 || Math.abs(e.z - z) > 500) continue; const c = this.ciudad.celda(e.x, e.z); if (!c?.occ) continue; e.listo = true; this.#acomodar(e); } }
   }
+  /** Punto justo afuera de la boca de una estación, con su celda ya cargada. */
+  salida(e) { if (!e.listo && this.ciudad.celda(e.x, e.z)?.occ) { e.listo = true; this.#acomodar(e); } const g = e.g || 0; return { x: e.x + Math.sin(g) * 4.5, z: e.z + Math.cos(g) * 4.5, giro: g }; }
   #acomodar(e) {
     const C = this.ciudad; let m = null; for (let r = 0; r < 70 && !m; r += 3) for (let a = 0; a < 16 && !m; a++) { const t = (a / 16) * TAU, x = e.x + Math.cos(t) * r, z = e.z + Math.sin(t) * r; for (const g of [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]) { let ok = true; const c = Math.cos(g), s = Math.sin(g); for (const [u, v] of [[-2.3, -3.3], [2.3, -3.3], [2.3, 3.3], [-2.3, 3.3], [0, 0], [0, 4.6], [-2.3, 0], [2.3, 0]]) { const q = C.codigo(x + u * c + v * s, z - u * s + v * c); if (q === 1 || q === 2 || q === 4 || q === 8 || q === 11) { ok = false; break; } } if (ok) { m = { x, z, g }; break; } } }
     if (!m) return; const y = altura(this.rel, m.x, m.z) + (C.codigo(m.x, m.z) === 3 ? .17 : .03), c = Math.cos(m.g), s = Math.sin(m.g); Object.assign(e, { x: m.x, z: m.z, y, g: m.g }); this.metro.setMatrixAt(e.i, this.M.makeRotationY(m.g).setPosition(m.x, y, m.z)); this.metro.instanceMatrix.needsUpdate = true;

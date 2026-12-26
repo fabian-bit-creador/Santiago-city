@@ -1,4 +1,5 @@
 // Todos los vehículos: dibujo instanciado, física arcade, choques y autos estacionados.
+import { ORDEN_MOVIL } from '../mundo/materiales.js';
 import * as T from 'three';
 import { AUTOS, COLORES, materialVehiculo, texRotulos, ruedas } from './modelosAutos.js';
 import { AIRE, helice } from './modelosAire.js';
@@ -13,7 +14,7 @@ export { TIPOS };
 class Lote {
   constructor(escena, geo, mat, cap, sombra) {
     this.geo = geo; this.cap = cap; this.n = 0; geo.setAttribute('iCol', (this.col = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3))); geo.setAttribute('iEst', (this.est = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4))); this.col.setUsage(T.DynamicDrawUsage); this.est.setUsage(T.DynamicDrawUsage);
-    this.m = new T.InstancedMesh(geo, mat, cap); this.m.instanceMatrix.setUsage(T.DynamicDrawUsage); this.m.frustumCulled = false; this.m.castShadow = sombra; this.m.receiveShadow = true; this.m.count = 0; this.m.visible = false; escena.add(this.m);
+    this.m = new T.InstancedMesh(geo, mat, cap); this.m.instanceMatrix.setUsage(T.DynamicDrawUsage); this.m.frustumCulled = false; this.m.castShadow = sombra; this.m.receiveShadow = true; this.m.count = 0; this.m.visible = false; this.m.renderOrder = ORDEN_MOVIL; escena.add(this.m);
   }
   pon(m, c, l, i, z, d) { if (this.n >= this.cap) return; const k = this.n++; m.toArray(this.m.instanceMatrix.array, k * 16); this.col.array.set(c, k * 3); const e = this.est.array, o = k * 4; e[o] = l; e[o + 1] = i; e[o + 2] = z; e[o + 3] = d; }
   fin() { const n = this.n; this.m.count = n; this.m.visible = n > 0; if (n) for (const [a, k] of [[this.m.instanceMatrix, 16], [this.col, 3], [this.est, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; } this.n = 0; }
@@ -36,7 +37,7 @@ export class Flota {
   }
   quitar(v) { const i = this.lista.indexOf(v); if (i < 0) return; this.lista.splice(i, 1); v.fuera = true; if (v.grupo) { this.escena.remove(v.grupo); } }
   #armarAire(v) {
-    const t = v.t, g = (v.grupo = new T.Group()); this.aire[t.id] ||= { geo: t.hacer().op, rot: t.rotores.map((r) => helice(r.r, r.palas, r.ancho, r.eje !== 'z')) }; const uno = (geo) => { const q = geo.clone(); q.setAttribute('iCol', new T.InstancedBufferAttribute(new Float32Array(v.col), 3)); q.setAttribute('iEst', new T.InstancedBufferAttribute(new Float32Array([0, 0, v.placa, 0]), 4)); const m = new T.InstancedMesh(q, this.mo, 1); m.setMatrixAt(0, new T.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; };
+    const t = v.t, g = (v.grupo = new T.Group()); this.aire[t.id] ||= { geo: t.hacer().op, rot: t.rotores.map((r) => helice(r.r, r.palas, r.ancho, r.eje !== 'z')) }; const uno = (geo) => { const q = geo.clone(); q.setAttribute('iCol', new T.InstancedBufferAttribute(new Float32Array(v.col), 3)); q.setAttribute('iEst', new T.InstancedBufferAttribute(new Float32Array([0, 0, v.placa, 0]), 4)); const m = new T.InstancedMesh(q, this.mo, 1); m.setMatrixAt(0, new T.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = ORDEN_MOVIL; return m; };
     v.cuerpo = uno(this.aire[t.id].geo); g.add(v.cuerpo); v.rot = this.aire[t.id].rot.map((q, i) => { const m = uno(q), r = t.rotores[i], d = new T.Mesh(new T.CircleGeometry(r.r * 1.02, 28), new T.MeshBasicMaterial({ color: '#20242a', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })), e = new T.Group(); e.position.set(...r.pos); if (r.eje === 'x') m.rotation.z = Math.PI / 2; e.add(m, d); if (r.eje === 'y') d.rotation.x = Math.PI / 2; if (r.eje === 'x') d.rotation.y = Math.PI / 2; g.add(e); return { m, d, r }; }); v.giroH = 0; v.motor = 0; this.escena.add(g);
   }
 

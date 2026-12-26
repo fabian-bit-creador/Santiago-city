@@ -1,6 +1,7 @@
 // Troncos, postes y mobiliario con los que se choca. Se indexan por celda en cuadros de 16 m.
 import * as T from 'three';
 import { OBJ } from '../mundo/obrero.js';
+import { ORDEN_MOVIL } from '../mundo/materiales.js';
 
 // radio, alto, se rompe
 const FIJO = { [OBJ.PARADERO]: [.55, 2.4, 1], [OBJ.SEMAFORO]: [.13, 5, 1], [OBJ.FAROL]: [.13, 8, 1], [OBJ.POSTE]: [.2, 9, 0], [OBJ.TORRE_ALTA]: [1.6, 30, 0], [OBJ.FUENTE]: [2.2, 1.2, 0], [OBJ.ESCULTURA]: [.9, 3, 0], [OBJ.BANCA]: [.5, .5, 1], [OBJ.ANTENA]: [.8, 30, 0], [OBJ.KIOSCO]: [1.35, 2.6, 0], [OBJ.BASURERO]: [.28, 1, 1], [OBJ.CONTENEDOR]: [.85, 1.3, 1] };
@@ -24,7 +25,7 @@ export class Obstaculos {
   /** Bota un poste o basurero: lo saca del lote y lo deja volar. */
   botar(e, vx, vz) {
     if (!e.rompe || e.fuera) return; e.fuera = true; e.c.obj[e.i + 5] = -1; this.ciudad.sinRecolectar = true; const o = this.ciudad.obj[e.t]; if (!o) return;
-    const m = new T.InstancedMesh(o.geometry.clone(), o.material, 1); if (m.geometry.attributes.aF) m.geometry.setAttribute('aF', new T.InstancedBufferAttribute(new Float32Array(1), 1)); m.setMatrixAt(0, new T.Matrix4()); m.frustumCulled = false; m.castShadow = o.castShadow; m.position.set(e.x, e.y, e.z); m.rotation.y = e.g; this.escena.add(m); const v = Math.hypot(vx, vz) || 1;
+    const m = new T.InstancedMesh(o.geometry.clone(), o.material, 1); if (m.geometry.attributes.aF) m.geometry.setAttribute('aF', new T.InstancedBufferAttribute(new Float32Array(1), 1)); m.setMatrixAt(0, new T.Matrix4()); m.frustumCulled = false; m.castShadow = o.castShadow; m.position.set(e.x, e.y, e.z); m.rotation.y = e.g; m.renderOrder = ORDEN_MOVIL; this.escena.add(m); const v = Math.hypot(vx, vz) || 1;
     this.sueltos.push({ m, t: 0, ang: 0, w: Math.min(5, 1.2 + v * .16), eje: new T.Vector3(vz / v, 0, -vx / v), q0: m.quaternion.clone(), vx: vx * (e.h > 3 ? .12 : .7), vz: vz * (e.h > 3 ? .12 : .7), vy: e.h > 3 ? 0 : 2.5 + v * .12, y0: e.y, alto: e.h }); if (this.sueltos.length > 14) this.#sacar(this.sueltos[0]);
   }
   #sacar(s) { this.escena.remove(s.m); s.m.geometry.dispose(); this.sueltos.splice(this.sueltos.indexOf(s), 1); }

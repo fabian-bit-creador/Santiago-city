@@ -1,7 +1,7 @@
 // Personas: un solo cuerpo con 16 huesos dibujado muchas veces en una llamada.
 // Los huesos y los colores de cada persona viajan en una textura.
 import * as T from 'three';
-import { parchar } from '../mundo/materiales.js';
+import { parchar, ORDEN_MOVIL } from '../mundo/materiales.js';
 
 export const H = { PELVIS: 0, CINTURA: 1, PECHO: 2, CABEZA: 3, BRAZO_I: 4, ANTE_I: 5, MANO_I: 6, BRAZO_D: 7, ANTE_D: 8, MANO_D: 9, MUSLO_I: 10, PIERNA_I: 11, PIE_I: 12, MUSLO_D: 13, PIERNA_D: 14, PIE_D: 15 };
 const PADRE = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14];
@@ -194,7 +194,7 @@ export class Gente {
     this.cap = cap; this.d = new Float32Array(cap * COLS * 4); this.tx = new T.DataTexture(this.d, COLS, cap, T.RGBAFormat, T.FloatType); this.tx.magFilter = this.tx.minFilter = T.NearestFilter; const un = { uGente: { value: this.tx } };
     this.m = []; this.foco = new T.Vector3(); this.n = this.nl = 0;
     for (const [esc, fila] of [[1, new T.Vector2(0, 1)], [.55, new T.Vector2(cap - 1, -1)]]) {
-      const g = armar(esc), u = { ...un, uFila: { value: fila } }, m = new T.Mesh(g, parchar(new T.MeshLambertMaterial({ side: T.DoubleSide }), { clave: 'gente', uniforms: u, vp: VP, v: V, fp: FP, f: FR })); m.customDepthMaterial = parchar(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), { clave: 'gente', uniforms: u, vp: VP, v: V }); m.frustumCulled = false; m.castShadow = sombra && (esc === 1 || sombra === 2); m.receiveShadow = true; m.userData.tris = g.index.count / 3; escena.add(m); this.m.push(m);
+      const g = armar(esc), u = { ...un, uFila: { value: fila } }, m = new T.Mesh(g, parchar(new T.MeshLambertMaterial({ side: T.DoubleSide }), { clave: 'gente', uniforms: u, vp: VP, v: V, fp: FP, f: FR })); m.customDepthMaterial = parchar(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), { clave: 'gente', uniforms: u, vp: VP, v: V }); m.frustumCulled = false; m.castShadow = sombra && (esc === 1 || sombra === 2); m.receiveShadow = true; m.userData.tris = g.index.count / 3; m.renderOrder = ORDEN_MOVIL; escena.add(m); this.m.push(m);
     }
   }
   /** Comienza un cuadro. Las posiciones se guardan relativas a este punto. */

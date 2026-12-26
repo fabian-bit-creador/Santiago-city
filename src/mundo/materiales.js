@@ -3,6 +3,8 @@
 import * as T from 'three';
 import { PALETA } from './paleta.js';
 
+/** Lo que se mueve se dibuja después de calles (1) y veredas (2): si no, las veredas ocultas bajo un cruce se pintan sobre pies y ruedas. */
+export const ORDEN_MOVIL = 2.5;
 export const U = {
   uT: { value: 0 }, uNoche: { value: 0 }, uMojado: { value: 0 }, uSolDir: { value: new T.Vector3(.4, .8, .3) }, uSolCol: { value: new T.Color(1, 1, 1) },
   uCenit: { value: new T.Color(.16, .34, .72) }, uHoriz: { value: new T.Color(.72, .8, .88) }, uNieb: { value: new T.Vector4(1.05e-4, 1 / 850, 0, 1) }, uArrebol: { value: 0 },

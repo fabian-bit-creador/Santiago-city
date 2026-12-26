@@ -3,7 +3,7 @@ import * as T from 'three';
 import { crearLook } from '../juego/personas.js';
 import { Conductor } from '../juego/conductor.js';
 import { Pieza } from '../mundo/piezas.js';
-import { materialPiezas } from '../mundo/materiales.js';
+import { materialPiezas, ORDEN_MOVIL } from '../mundo/materiales.js';
 import { leer, escribir, borrar } from '../juego/guardado.js';
 import { QUIEN, L } from './personajes.js';
 import { CASOS } from './casos.js';
@@ -47,18 +47,8 @@ export class Mision {
   #acercar(p) {
     const { j } = this, u = j.jug, D = Math.hypot(u.x - p.x, u.z - p.z); if (D > 1.05 && D < 4.5) return; const g0 = D > .3 ? Math.atan2(u.x - p.x, u.z - p.z) : p.giro ?? 0; let m = null, mv = -1; for (let i = 0; i < 12; i++) { const a = g0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * .52, q = { x: p.x + Math.sin(a) * 1.55, z: p.z + Math.cos(a) * 1.55 }, l = Math.min(3.4, j.ciudad.rayo(p.x, p.y + 1.4, p.z, Math.sin(a), 0, Math.cos(a), 3.4)), v = l - i * .12; if (l < 1.9) continue; if (v > mv) { mv = v; m = { ...q, a }; } } if (m) { u.poner(m.x, m.z, m.a + Math.PI); if (D > 4.5) j.camara.detras?.(); }
   }
-  /** Plano sobre el hombro de b mirando a a. */
-  /** Plano de diálogo: por sobre el hombro de b, mirando a a. Descarta las tomas tapadas por muros o por alguien. */
-  #plano(a, b) {
-    const { j } = this, dx = a.x - b.x, dz = a.z - b.z, D = Math.hypot(dx, dz) || 1, fx = dx / D, fz = dz / D, k = a.x + ',' + b.x; if (this.pk === k) return; this.pk = k; this.lado = this.lado || 1; let mej = null, mv = -1e9;
-    const otros = [...j.gente.lista.filter((p) => p !== a && p !== b && !p.v && Math.hypot(p.x - a.x, p.z - a.z) < 9), ...(a !== j.jug && b !== j.jug ? [j.jug] : [])];
-    for (const s of [this.lado, -this.lado]) for (const [at, la, al] of [[1.05, .62, 1.66], [.5, .85, 1.66], [-.35, 1.15, 1.62], [1.5, 1.1, 1.9], [-D * .5, 1.9, 1.7], [2.2, .3, 2.5]]) {
-      const x = b.x - fx * at - fz * la * s, z = b.z - fz * at + fx * la * s, y = b.y + al, ex = a.x - x, ey = a.y + 1.5 - y, ez = a.z - z, R = Math.hypot(ex, ey, ez), l = Math.min(R, j.ciudad.rayo(x, y, z, ex / R, ey / R, ez / R, R)), r = Math.hypot(x - b.x, z - b.z) || 1, r0 = j.ciudad.rayo(b.x, b.y + 1.5, b.z, (x - b.x) / r, 0, (z - b.z) / r, r + .4);
-      let v = (l > R - .3 ? 2 : 0) + (r0 > r + .2 ? 2 : 0) + (at > 1 ? .5 : at > 0 ? .3 : 0) - (al > 1.8 ? .3 : 0) + (s === this.lado ? .2 : 0); if (R < 1.1) v -= 4; if (r < .78) v -= 3;
-      for (const p of otros) { const px = p.x - x, pz = p.z - z, t = Math.max(0, Math.min(1, (px * ex + pz * ez) / (ex * ex + ez * ez || 1))), d = Math.hypot(px - ex * t, pz - ez * t); if (Math.hypot(px, pz) < .85) v -= 4; else if (d < .42 && t < .9) v -= 2.5; }
-      if (v > mv) { mv = v; mej = { x, y, z, mx: a.x, my: a.y + 1.5, mz: a.z, fov: 40 }; }
-    } j.camara.fijar(mej, true);
-  }
+  /** Plano de diálogo: por sobre el hombro de b, mirando a a. */
+  #plano(a, b) { const k = a.x + ',' + b.x; if (this.pk === k) return; this.pk = k; const c = this.j.camara; c.fijar(c.hombro(a, b), true); }
   camara(x, y, z, mx, my, mz, fov = 50, corte = true) { this.pk = null; this.j.camara.fijar({ x, y, z, mx, my, mz, fov }, corte); }
   async elegir(t, ops) { if (!this.viva) throw FIN; const u = this.j.jug; this.congelar(true); this.guia = { tipo: 'elegir', n: ops.length }; try { return await this.con(this.ui.elegir(t, ops)); } finally { this.guia = null; void u; this.congelar(false); } }
 
@@ -87,7 +77,7 @@ export class Mision {
   cerca(p, r = 2, a = 0) { const q = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }; this.j.ciudad.chocar(q, .4, this.j.piso(q.x, q.z), 1.7); return { ...q, giro: Math.atan2(p.x - q.x, p.z - q.z) }; }
   auto(id, p, o = {}) { const v = this.j.flota.crear(id, p.x, p.z, p.giro ?? 0, { importante: true, y: p.y, ...o }); this.cosas.push(() => { if (v.fuera || o.queda) return; v.importante = false; if (v.chofer && v.chofer !== this.j.jug && !this.j.transito.lista.includes(v)) { v.espera = .5; this.j.transito.lista.push(v); } }); return v; }
   conductor(v, meta, o) { const c = new Conductor(this.j, v, meta, o); c.parar = this.mientras((dt) => c.actualizar(dt)); return c; }
-  objeto(fn, p, o = {}) { const q = new Pieza(); fn(q); const m = new T.Mesh(q.geo(), materialPiezas({ clave: 'cosa' })); m.position.set(p.x, p.y ?? this.j.piso(p.x, p.z), p.z); m.rotation.y = p.giro || 0; m.castShadow = m.receiveShadow = true; this.j.mundo.cerca.add(m); const f = () => { if (!m.parent) return; m.removeFromParent(); m.geometry.dispose(); }; if (!o.queda) this.cosas.push(f); m.quitar = f; return m; }
+  objeto(fn, p, o = {}) { const q = new Pieza(); fn(q); const m = new T.Mesh(q.geo(), materialPiezas({ clave: 'cosa' })); m.position.set(p.x, p.y ?? this.j.piso(p.x, p.z), p.z); m.rotation.y = p.giro || 0; m.castShadow = m.receiveShadow = true; m.renderOrder = ORDEN_MOVIL; this.j.mundo.cerca.add(m); const f = () => { if (!m.parent) return; m.removeFromParent(); m.geometry.dispose(); }; if (!o.queda) this.cosas.push(f); m.quitar = f; return m; }
 
   /** El personaje estable (Nena, Kathy, Profe…) si está presente; si no, uno propio. */
   fijo(id) { const p = this.h.fijos.get(id); if (p && !p.fuera) return p; const l = this.j.jug.lugar, a = Math.atan2(this.j.mira.x, this.j.mira.z); return this.persona(id, this.cerca({ x: l.x, z: l.z }, 2, a), { inmune: true }); }

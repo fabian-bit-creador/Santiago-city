@@ -9,6 +9,17 @@ export class Camara {
   /** Encuadre fijo para diálogos y escenas: {x,y,z,mx,my,mz,fov}. */
   fijar(e, corte = false) { this.esc = e; if (corte) this.mez = 1; }
   soltar(corte = false) { this.esc = null; if (corte) this.mez = 0; }
+  /** Toma por sobre el hombro de b mirando a a. Descarta las que quedan tapadas por un muro o por alguien. */
+  hombro(a, b) {
+    const { j } = this, dx = a.x - b.x, dz = a.z - b.z, D = Math.hypot(dx, dz) || 1, fx = dx / D, fz = dz / D; let mej = null, mv = -1e9;
+    const otros = [...j.gente.lista.filter((p) => p !== a && p !== b && !p.v && Math.hypot(p.x - a.x, p.z - a.z) < 9), ...(a !== j.jug && b !== j.jug ? [j.jug] : [])];
+    for (const s of [1, -1]) for (const [at, la, al] of [[1.05, .62, 1.66], [.5, .85, 1.66], [-.35, 1.15, 1.62], [1.5, 1.1, 1.9], [-D * .5, 1.9, 1.7], [2.2, .3, 2.5]]) {
+      const x = b.x - fx * at - fz * la * s, z = b.z - fz * at + fx * la * s, y = b.y + al, ex = a.x - x, ey = a.y + 1.5 - y, ez = a.z - z, R = Math.hypot(ex, ey, ez), l = Math.min(R, j.ciudad.rayo(x, y, z, ex / R, ey / R, ez / R, R)), r = Math.hypot(x - b.x, z - b.z) || 1, r0 = j.ciudad.rayo(b.x, b.y + 1.5, b.z, (x - b.x) / r, 0, (z - b.z) / r, r + .4);
+      let v = (l > R - .3 ? 2 : 0) + (r0 > r + .2 ? 2 : 0) + (at > 1 ? .5 : at > 0 ? .3 : 0) - (al > 1.8 ? .3 : 0) + (s === 1 ? .2 : 0); if (R < 1.1) v -= 4; if (r < .78) v -= 3;
+      for (const p of otros) { const px = p.x - x, pz = p.z - z, t = Math.max(0, Math.min(1, (px * ex + pz * ez) / (ex * ex + ez * ez || 1))), d = Math.hypot(px - ex * t, pz - ez * t); if (Math.hypot(px, pz) < .85) v -= 4; else if (d < .42 && t < .9) v -= 2.5; }
+      if (v > mv) { mv = v; mej = { x, y, z, mx: a.x, my: a.y + 1.5, mz: a.z, fov: 40, R }; }
+    } return mej;
+  }
   /** Se pone detrás del personaje, o donde haya más espacio si hay un muro. */
   detras() { const u = this.j.jug, C = this.j.ciudad; let m = u.giro, mv = -1; for (let i = 0; i < 12; i++) { const g = u.giro + (i & 1 ? -1 : 1) * Math.ceil(i / 2) * .524, r = Math.min(3.4, C.rayo(u.x, u.y + 1.5, u.z, -Math.sin(g), .16, -Math.cos(g), 3.6)), v = r - Math.ceil(i / 2) * .16; if (v > mv) { mv = v; m = g; } } this.yaw = u.auto ? u.auto.giro : m; this.pitch = .16; this.alza = 0; }
 
@@ -31,6 +42,6 @@ export class Camara {
     this.fov += (fov - this.fov) * Math.min(1, dt * 7); let ry = g + Math.PI, rxx = -Math.min(1.45, pit + (this.sube || 0) * .22), f = this.fov, rz2 = this.incl;
     this.mez = lim(this.mez + (this.esc ? dt * 1.6 : -dt * 1.8), 0, 1); if (this.esc) this.ue = this.esc; if (this.mez > 0 && this.ue) { const q = this.ue, w = this.mez * this.mez * (3 - 2 * this.mez), dx = q.mx - q.x, dy = q.my - q.y, dz = q.mz - q.z, yy = Math.atan2(dx, dz) + Math.PI, pp = Math.atan2(dy, Math.hypot(dx, dz)); cx += (q.x - cx) * w; cy += (q.y - cy) * w; cz += (q.z - cz) * w; ry += dif(yy, ry) * w; rxx += (pp - rxx) * w; f += ((q.fov || 45) - f) * w; rz2 *= 1 - w; }
     const s = j.efectos.sacudida; if (s > .01 && !j.sinSacudida) { const t = j.tiempo * 47; ry += Math.sin(t) * s * .013; rxx += Math.sin(t * 1.3 + 1) * s * .013; rz2 += Math.sin(t * .9 + 2) * s * .01; }
-    const c = j.mundo.cam; c.position.set(cx, cy, cz); c.rotation.set(rxx, ry, rz2, 'YXZ'); const al = cy - j.ciudad.terreno(cx, cz), near = this.vista === 2 && v ? .12 : al > 40 ? Math.min(4, .3 + (al - 40) * .02) : this.d < .8 && !v ? .12 : .3; if (Math.abs(c.fov - f) > .02 || Math.abs(c.near - near) > c.near * .15) { c.fov = f; c.near = near; c.updateProjectionMatrix(); } c.updateMatrixWorld(); U.uJug.value.set(sx, sy - .2, szz); this.x = cx; this.y = cy; this.z = cz; const e2 = c.matrixWorld.elements, L = Math.hypot(e2[8], e2[10]) || 1; j.mira.x = -e2[8] / L; j.mira.z = -e2[10] / L;
+    const c = j.mundo.cam; if (c.aspect < 1) f = Math.min(86, f * (1 + (1 - c.aspect) * .42)); c.position.set(cx, cy, cz); c.rotation.set(rxx, ry, rz2, 'YXZ'); const al = cy - j.ciudad.terreno(cx, cz), near = this.vista === 2 && v ? .12 : al > 40 ? Math.min(4, .3 + (al - 40) * .02) : this.d < .8 && !v ? .12 : .3; if (Math.abs(c.fov - f) > .02 || Math.abs(c.near - near) > c.near * .15) { c.fov = f; c.near = near; c.updateProjectionMatrix(); } c.updateMatrixWorld(); U.uJug.value.set(sx, sy - .2, szz); this.x = cx; this.y = cy; this.z = cz; const e2 = c.matrixWorld.elements, L = Math.hypot(e2[8], e2[10]) || 1; j.mira.x = -e2[8] / L; j.mira.z = -e2[10] / L;
   }
 }

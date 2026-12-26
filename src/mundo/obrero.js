@@ -417,7 +417,7 @@ function detalles(c, vias, propias, alt, occ, en, ox, oz, cerca, polis) {
       if (!farol) { if (ant) cables(cab, ant, [x, y, z], tx, tz, l); ant = [x, y, z]; }
       if (farol && v.c <= 3 && v.w > 14) { const [a, b] = punto(s + sep / 2, -l * (hw + .42)), o = en(a, b); if (o !== 1 && o !== 2 && o !== 255) obj.push(OBJ.FAROL, a, alt(a, b) + .15, b, gy + Math.PI, hs & 255); }
     }
-    if (nv === 3 && v.c >= 3 && azar(hs, 77) < .5 && L > 60) { const [x, z, tx, tz] = punto(L * .5, -l * (hw + sv * .5)); if (en(x, z) === S.VEREDA && sv > 3) obj.push(OBJ.KIOSCO, x, alt(x, z) + .15, z, Math.atan2(-tz * -l, tx * -l), hs & 255); }
+    if (L > 60 && (nv === 3 && v.c >= 3 ? azar(hs, 77) < .5 : v.c >= 2 && v.c <= 4 && azar(hs, 77) < .2)) { const [x, z, tx, tz] = punto(L * .5, -l * (hw + sv * .5)); if (en(x, z) === S.VEREDA && sv > 3) obj.push(OBJ.KIOSCO, x, alt(x, z) + .15, z, Math.atan2(-tz * -l, tx * -l), hs & 255); }
     if (nv === 0 && v.c === 5 && azar(hs, 78) < .25) { const [x, z, tx, tz] = punto(Math.min(L - 3, m0 + 3), -l * (hw - .9)); obj.push(OBJ.CONTENEDOR, x, alt(x, z), z, Math.atan2(tx, tz), hs & 255); }
   }
   // Parques y cerros: árboles sobre una grilla con ruido, si el mapa no los trae
