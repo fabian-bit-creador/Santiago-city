@@ -76,7 +76,19 @@ export function leerRelieve(buf, m) {
   const e = m.lejos, lejos = sinDelta(l, e.w, e.h);
   const comuna = l.u8(m.comunas.w * m.comunas.h), n = m.silueta;
   const s = { n, x: l.u16(n), z: l.u16(n), w: l.u8(n), d: l.u8(n), a: l.u8(n), h: l.u8(n), t: l.u8(n) };
-  return { h, w: r.w, alto: r.h, lejos, comuna, silueta: s };
+  const rel = { h, w: r.w, alto: r.h, lejos, comuna, silueta: s }; aplanar(rel, m.hitos); return rel;
+}
+
+/** Nivela el terreno bajo los lugares icónicos, para que escalinatas y entradas queden a la altura de la calle. */
+function aplanar(rel, hitos) {
+  const cerca = new Map(), LL = 46, FIN = 135; for (const [k, { p }] of Object.entries(hitos || {})) {
+    if (k === 'virgen' || k === 'bahai') continue; const n = p.length / 2; let y = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < n; i++) { const x = p[i * 2], z = p[i * 2 + 1]; y += altura(rel, x, z) / n; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    for (let j = Math.floor((z0 - FIN - Z0) / 32); j <= Math.ceil((z1 + FIN - Z0) / 32); j++) for (let i = Math.floor((x0 - FIN - X0) / 32); i <= Math.ceil((x1 + FIN - X0) / 32); i++) {
+      const x = X0 + i * 32, z = Z0 + j * 32; let d = 1e9, den = false; for (let a = 0, b = n - 1; a < n; b = a++) { const ax = p[a * 2], az = p[a * 2 + 1], bx = p[b * 2] - ax, bz = p[b * 2 + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1))); d = Math.min(d, Math.hypot(ax + bx * t - x, az + bz * t - z)); if (az > z !== az + bz > z && x < (bx * (z - az)) / bz + ax) den = !den; }
+      if (den) d = 0; if (d >= FIN) continue; const u = Math.min(1, (FIN - d) / (FIN - LL)), w = u * u * (3 - 2 * u), o = j * rel.w + i, e = cerca.get(o) || { s: 0, y: 0, k: 0 }; e.s += w * w; e.y += w * w * y; e.k = Math.max(e.k, w); cerca.set(o, e);
+    }
+  }
+  for (const [o, e] of cerca) if (o >= 0 && o < rel.h.length && e.s) rel.h[o] += (e.y / e.s - rel.h[o]) * e.k;
 }
 
 /** Grafo de calles para el GPS. */

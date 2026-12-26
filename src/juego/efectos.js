@@ -10,6 +10,24 @@ function puntos(cap, escena, orden, extra = '') {
   const p = new T.Points(g, m); p.frustumCulled = false; p.renderOrder = orden; p.visible = false; escena.add(p); return p;
 }
 
+/** Lluvia: un volumen de gotas que siempre rodea a la cámara, y los anillos que dejan en el suelo. */
+class Lluvia {
+  constructor(escena, cal) {
+    const N = (this.N = { baja: 420, media: 1200 }[cal] || 2200), P = new Float32Array(N * 12), E = new Float32Array(N * 12), I = new Uint16Array(N * 6); for (let i = 0; i < N; i++) { const a = Math.random(), b = Math.random(), c = Math.random(), v = Math.random(); for (let k = 0; k < 4; k++) { P.set([a, b, c], (i * 4 + k) * 3); E.set([k & 1 ? 1 : -1, k >> 1, v], (i * 4 + k) * 3); } I.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2], i * 6); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('aE', new T.BufferAttribute(E, 3)); g.setIndex(new T.BufferAttribute(I, 1)); this.uC = { value: new T.Vector3() }; const luz = { uT: U.uT, uHoriz: U.uHoriz, uNoche: U.uNoche };
+    this.g = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { ...luz, uC: this.uC }, vertexShader: `attribute vec3 aE; uniform float uT; uniform vec3 uC; varying float vA; varying float vY; const vec3 B=vec3(24.,14.,24.);
+void main(){ float v=10.+aE.z*4.; vec3 p=position*B+vec3(uT*1.4,-uT*v,uT*.6); vec3 q=mod(p-uC+B*.5,B)-B*.5; vec3 d=normalize(vec3(1.4,-v,.6)); vec3 w=uC+q-d*aE.y*(.42+.3*aE.z); vec4 m=viewMatrix*vec4(w,1.); vec3 dv=mat3(viewMatrix)*d; vec3 s=normalize(cross(dv,normalize(m.xyz))); m.xyz+=s*aE.x*(.0035-m.z*.0007); vY=aE.y; vA=smoothstep(12.,6.5,length(q.xz))*smoothstep(.5,1.8,-m.z); gl_Position=projectionMatrix*m; }`, fragmentShader: `uniform vec3 uHoriz; uniform float uNoche; varying float vA; varying float vY; void main(){ float a=vA*(1.-vY*.85)*.42; vec3 c=uHoriz*1.15+vec3(.1,.11,.12)+vec3(.12,.1,.07)*uNoche; gl_FragColor=vec4(c*a,a*.75); ${FIN}\n}` }));
+    const R = (this.R = cal === 'baja' ? 36 : 90), ga = new T.PlaneGeometry(1, 1); ga.rotateX(-Math.PI / 2); this.aV = new T.InstancedBufferAttribute(new Float32Array(R), 1).setUsage(T.DynamicDrawUsage); ga.setAttribute('aV', this.aV); this.an = Array.from({ length: R }, () => ({ t: Math.random() * .5, x: 0, y: -99, z: 0 }));
+    this.a = new T.InstancedMesh(ga, new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: luz, vertexShader: 'attribute float aV; varying vec2 vU; varying float vV; void main(){ vU=uv*2.-1.; vV=aV; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: `uniform vec3 uHoriz; varying vec2 vU; varying float vV; void main(){ float d=length(vU); float a=smoothstep(.22,.0,abs(d-vV*.8))*(1.-vV)*.5; if(a<.01) discard; gl_FragColor=vec4((uHoriz+.12)*a,a*.6); ${FIN}\n}` }), R);
+    for (const [m, o] of [[this.g, 8], [this.a, 4]]) { m.frustumCulled = false; m.renderOrder = o; m.visible = false; escena.add(m); }
+  }
+  actualizar(dt, k, cam, mira, ciudad) {
+    const si = k > .04 && cam.y - ciudad.terreno(cam.x, cam.z) < 140; this.g.visible = this.a.visible = si; if (!si) return; this.uC.value.copy(cam); this.g.geometry.setDrawRange(0, Math.floor(this.N * Math.min(1, .25 + k * .75)) * 6); const M = this.M ||= new T.Matrix4(), n = Math.ceil(this.R * k);
+    for (let i = 0; i < n; i++) { const e = this.an[i]; e.t += dt; if (e.t > .42) { e.t = Math.random() * .06; const a = Math.random() * 6.283, r = 1 + Math.sqrt(Math.random()) * 11; e.x = cam.x + Math.sin(a) * r + mira.x * 7; e.z = cam.z + Math.cos(a) * r + mira.z * 7; e.y = ciudad.suelo(e.x, e.z, cam.y + 1, 2).y + .025; e.s = .12 + Math.random() * .2; } this.aV.array[i] = e.t / .42; this.a.setMatrixAt(i, M.makeScale(e.s || .1, 1, e.s || .1).setPosition(e.x, e.y, e.z)); }
+    this.a.count = n; this.aV.needsUpdate = true; this.a.instanceMatrix.needsUpdate = true;
+  }
+}
+
 export class Efectos {
   constructor(mundo) {
     this.mundo = mundo; const e = (this.escena = mundo.cerca); this.cap = mundo.cal.nombre === 'baja' ? 160 : 420; this.pts = puntos(this.cap, e, 8); this.l = []; this.cd = 260; this.des = puntos(this.cd, e, 9, 'float a=pow(max(0.,1.-d),2.6)+.5*smoothstep(.22,.05,d);'); this.nd = 0; this.sacudida = 0;
@@ -20,7 +38,7 @@ export class Efectos {
     const gc = new T.PlaneGeometry(1, 1, 1, 6); gc.rotateX(-Math.PI / 2); gc.translate(0, 0, .5); this.cc = 40; this.conos = new T.InstancedMesh(gc, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: { uF: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU=vec2(uv.x*2.-1.,position.z); gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: `uniform float uF; varying vec2 vU; void main(){ float w=.32+.62*vU.y; float a=smoothstep(w,w*.25,abs(vU.x))*smoothstep(1.,.25,vU.y)*smoothstep(0.,.12,vU.y); gl_FragColor=vec4(vec3(1.,.9,.7)*a*uF,1.); ${FIN}\n}` }), this.cc); this.conos.frustumCulled = false; this.conos.renderOrder = 4; this.conos.count = 0; e.add(this.conos); this.nc = 0;
     // Trazas de disparos
     const gt = new T.BufferGeometry(); gt.setAttribute('position', new T.BufferAttribute(new Float32Array(24 * 6), 3).setUsage(T.DynamicDrawUsage)); gt.boundingSphere = new T.Sphere(new T.Vector3(), 1e9); this.tr = new T.LineSegments(gt, new T.LineBasicMaterial({ color: '#ffe9b0', transparent: true, opacity: .7 })); this.tr.frustumCulled = false; e.add(this.tr); this.trazas = [];
-    this.balizas = new Set(); this.gCil = new T.CylinderGeometry(1, 1, 1, 28, 1, true); this.gCil.translate(0, .5, 0); this.gVol = volantin();
+    this.agua = new Lluvia(e, mundo.cal.nombre); this.balizas = new Set(); this.gCil = new T.CylinderGeometry(1, 1, 1, 28, 1, true); this.gCil.translate(0, .5, 0); this.gVol = volantin();
   }
   #p(x, y, z, vx, vy, vz, vida, t0, t1, c, a, o = {}) { if (this.l.length >= this.cap) this.l.shift(); this.l.push({ x, y, z, vx, vy, vz, t: 0, vida, t0, t1, c, a, r: Math.random(), g: o.g || 0, f: o.f || 0 }); }
   humo(x, y, z, f = .5, fuego = false) { const r = () => Math.random() - .5; if (fuego) this.#p(x + r() * .9, y, z + r() * .9, r() * .5, 1.8 + Math.random(), r() * .5, .7, .9, .25, [3.2, 1.1, .18], 0); this.#p(x + r() * .4, y + (fuego ? .7 : 0), z + r() * .4, r() * .4, 1.1 + f, r() * .4, 1.8 + f * 1.5, .5, 2.2 + f * 2, fuego ? [.03, .03, .03] : [.42, .42, .43], .3 + f * .35, { f: .3 }); }
@@ -31,7 +49,6 @@ export class Efectos {
   salpica(x, y, z) { for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2; this.#p(x, y, z, Math.cos(a) * v, 2 + Math.random() * 3, Math.sin(a) * v, .8, .25, .5, [.4, .37, .32], .4, { g: 10 }); } }
   explosion(x, y, z) { for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, v = Math.random() * 7; this.#p(x, y, z, Math.cos(a) * v, 2 + Math.random() * 7, Math.sin(a) * v, .5 + Math.random() * .5, 2.6, .8, [4.5, 1.7, .35], 0, { f: 1.4 }); } for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, v = Math.random() * 4; this.#p(x, y + 1, z, Math.cos(a) * v, 2 + Math.random() * 4, Math.sin(a) * v, 3 + Math.random() * 2, 1.6, 5.5, [.03, .03, .03], .6, { f: .7 }); } this.chispas(x, y, z, 20); this.sacudir(x, y, z, 1.4); }
   papel(x, y, z, c = [.7, .6, .2]) { for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.5; this.#p(x, y, z, Math.cos(a) * v, 2.5 + Math.random() * 3, Math.sin(a) * v, 1.3, .12, .1, i % 3 ? c : [.8, .8, .8], .9, { g: 6, f: 1 }); } }
-  gota(x, y, z) { this.#p(x, y, z, 0, -13, 0, .7, .03, .03, [.5, .55, .6], .4); }
   sacudir(x, y, z, f) { const c = this.mundo.cam.position, d = Math.hypot(c.x - x, c.y - y, c.z - z); this.sacudida = Math.max(this.sacudida, f * Math.max(0, 1 - d / 60)); }
   traza(a, b) { this.trazas.push({ a, b, t: .07 }); if (this.trazas.length > 24) this.trazas.shift(); }
 
