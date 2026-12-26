@@ -272,11 +272,15 @@ def graph(roads, node, deg):
     """Grafo para el GPS: nodos en cruces, arcos dirigidos, solo la componente fuertemente conexa principal."""
     from scipy.sparse import csr_matrix
     from scipy.sparse.csgraph import connected_components
-    E = []
-    for r in roads:
-        if r["c"] > 7 or r["a"] == r["b"]: continue
-        L = np.hypot(*np.diff(r["P"], axis=0).T).sum()
-        E.append((r["a"], r["b"], L, r["c"], r["one"]))
+    # Las curvas se conservan: cada calle se parte en tramos que se apartan menos de 4 m de su forma real
+    E, node, n0 = [], [np.asarray(node, float)], len(node)
+    R = [r for r in roads if r["c"] <= 7 and r["a"] != r["b"]]
+    for r, g in zip(R, shapely.simplify(np.array([shapely.LineString(np.asarray(r["P"], float)[:, :2]) for r in R]), 4)):
+        Q = shapely.get_coordinates(g); ids = [r["a"], *range(n0, n0 + len(Q) - 2), r["b"]]
+        if len(Q) > 2: node.append(Q[1:-1]); n0 += len(Q) - 2
+        L = np.hypot(*np.diff(Q, axis=0).T); real = np.hypot(*np.diff(np.asarray(r["P"], float)[:, :2], axis=0).T).sum(); L = L * real / max(L.sum(), 1e-6)
+        E += [(ids[i], ids[i + 1], L[i], r["c"], r["one"]) for i in range(len(L))]
+    node = np.vstack(node)
     a, b, L, c, one = map(np.array, zip(*E)); n = len(node)
     s = np.concatenate([a, b[~one]]); t = np.concatenate([b, a[~one]]); l = np.concatenate([L, L[~one]]); k = np.concatenate([c, c[~one]])
     _, lab = connected_components(csr_matrix((np.ones(len(s)), (s, t)), (n, n)), directed=True, connection="strong")

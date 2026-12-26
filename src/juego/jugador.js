@@ -16,7 +16,7 @@ export class Jugador {
   get lugar() { return this.auto || this; }
   vestir(o) { this.ropa = o; this.look = crearLook({ ...NILO, ...o }); }
   elegir(a) { if (!this.armas[a]) return; this.sel = a; this.arma = a === 'punos' ? null : a; this.apunta = 0; }
-  poner(x, z, giro = this.giro, y) { if (this.auto) this.salir(true); this.x = x; this.z = z; this.y = y ?? this.j.piso(x, z); this.vx = this.vz = this.vy = 0; this.enSuelo = true; this.giro = giro; this.para = false; this.est = 'pie'; }
+  poner(x, z, giro = this.giro, y) { if (this.auto) this.salir(true); this.x = x; this.z = z; this.y = y ?? this.j.piso(x, z); if (y === undefined) for (let i = 0; i < 3 && this.j.ciudad.chocar(this, .36, this.y, 1.7, {}); i++); this.vx = this.vz = this.vy = 0; this.enSuelo = true; this.giro = giro; this.para = false; this.est = 'pie'; }
 
   actualizar(dt) {
     const j = this.j, e = j.entrada; this.t += dt; this.sucio -= dt; if (this.caido > 0) this.caido -= dt; if (!this.vivo) { if (!this.auto) { this.vx *= 1 - dt * 3; this.vz *= 1 - dt * 3; j.gente.mover(this, dt); } return; } const libre = !this.congelado && !j.ui?.modal; if (this.vida < 45 && this.t - (this.ultGolpe ?? -99) > 9) this.vida = Math.min(45, this.vida + dt * 2);

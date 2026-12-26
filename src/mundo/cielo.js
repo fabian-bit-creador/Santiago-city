@@ -93,7 +93,7 @@ export class Cielo {
     U.uNieb.value.set(mezcla(.45e-4, 1.75e-4, smog) * (1 + lluvia * 2.2), 1 / mezcla(1100, 620, smog), 0, 1); this.uClima.value.set(nubes, smog, gris);
     for (const s of [this.sol, this.solL]) { s.color.setRGB(...sc); s.intensity = f; s.position.copy(dir); if (s.position.y < .06) s.position.y = .06; s.position.normalize(); }
     this.solL.position.multiplyScalar(1000);
-    const c1 = U.uCenit.value, c2 = U.uHoriz.value; for (const l of [this.amb, this.ambL]) { l.color.setRGB(mezcla(c1.r, c2.r, .55), mezcla(c1.g, c2.g, .55), mezcla(c1.b, c2.b, .55)).multiplyScalar(1.9); l.groundColor.setRGB(sc[0] * .23, sc[1] * .2, sc[2] * .17).multiplyScalar(.25 + f * .17).add(new T.Color(.02, .019, .024)); l.intensity = am * 1.2; }
+    const c1 = U.uCenit.value, c2 = U.uHoriz.value; for (const l of [this.amb, this.ambL]) { const ar = mezcla(c1.r, c2.r, .55), ag = mezcla(c1.g, c2.g, .55), ab = mezcla(c1.b, c2.b, .55), am2 = ar * .3 + ag * .5 + ab * .2, gd = .42 * (1 - noche); l.color.setRGB(mezcla(ar, am2, gd), mezcla(ag, am2, gd), mezcla(ab, am2, gd)).multiplyScalar(1.9); l.groundColor.setRGB(sc[0] * .23, sc[1] * .2, sc[2] * .17).multiplyScalar(.25 + f * .17).add(new T.Color(.02, .019, .024)); l.intensity = am * mezcla(2.15, 1.2, noche); }
     this.alt = alt; this.noche = noche;
   }
 }
