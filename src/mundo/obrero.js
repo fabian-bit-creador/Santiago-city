@@ -2,6 +2,7 @@
 // Nivel 0 = cerca del jugador (todo el detalle). Nivel 1 = a la distancia (volúmenes y suelo).
 import { abrir, leerPaquete, altura, azar, altoEdificio, CELDA, PAQ, X0, Z0, TIPO, VIA, F } from './formato.js';
 import { NIVEL, ARBOLES, colorPared, colorTecho } from './paleta.js';
+import { aerodromo, hayAerodromo, tipoAero } from './aerodromos.js';
 
 let meta, rel, conf, base;
 const cache = new Map();
@@ -136,11 +137,11 @@ function edificios(c, cx, cz, vias, nivel, occ) {
     for (const k of gr[b * G + a]) { const s = seg[k], dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - s[0] - t * dx, z - s[1] - t * dz) - s[4]; if (d < m) m = d; }
     return m;
   };
-  const P = [], D = [], T = [], C = [], cp = new Float32Array(N * 3), cajas = [];
+  const aer = hayAerodromo(ox, oz, CELDA), P = [], D = [], T = [], C = [], cp = new Float32Array(N * 3), cajas = [];
   const add = (x, y, z, h, w, d, ca, sa, t, s, m, r, cw, ct, nv) => { P.push(x, y, z, h); D.push(w, d, ca, sa); T.push(t, s, m, r); C.push(cw, ct, nv, 0); };
   for (let i = 0; i < N; i++) {
-    const x = (c.x[i] / 65535) * CELDA, z = (c.z[i] / 65535) * CELDA, h = altoEdificio(c.h[i]), t = c.ts[i] & 15, s = c.ts[i] >> 4;
-    const sem = Math.floor(azar(ox + x * 4, oz + z * 4, 7) * 256), nv = nivelEn(ox + x, oz + z), y = altura(rel, ox + x, oz + z);
+    const x = (c.x[i] / 65535) * CELDA, z = (c.z[i] / 65535) * CELDA, h = altoEdificio(c.h[i]), t0 = c.ts[i] & 15, t = aer && i < nr ? tipoAero(ox + x, oz + z, t0, h, (c.w[i] * c.d[i]) / 16) : t0, s = c.ts[i] >> 4;
+    const sem = Math.floor(azar(ox + x * 4, oz + z * 4, 7) * 256), nv = t === t0 ? nivelEn(ox + x, oz + z) : 3, y = altura(rel, ox + x, oz + z);
     cp[i * 3] = x; cp[i * 3 + 1] = y; cp[i * 3 + 2] = z;
     if (i >= nr) continue;
     let w = c.w[i] / 4, d = c.d[i] / 4, a = (c.a[i] / 256) * Math.PI; if (d > w) { [w, d] = [d, w]; a += Math.PI / 2; }
@@ -164,11 +165,12 @@ function edificios(c, cx, cz, vias, nivel, occ) {
   // Edificios con planta irregular: malla propia
   const m = new Malla({ A: 1, N: 1, T: 1, C: 1 }, 4096), anillos = []; let o = 0;
   for (let i = nr; i < N; i++) {
-    const n = c.n[i - nr], x = cp[i * 3], y = cp[i * 3 + 1], z = cp[i * 3 + 2], h = altoEdificio(c.h[i]), t = c.ts[i] & 15, s = c.ts[i] >> 4, R = new Float32Array(n * 2);
+    const n = c.n[i - nr], x = cp[i * 3], y = cp[i * 3 + 1], z = cp[i * 3 + 2], h = altoEdificio(c.h[i]), t0 = c.ts[i] & 15, s = c.ts[i] >> 4, R = new Float32Array(n * 2);
     let ar = 0; for (let k = 0; k < n; k++) { R[k * 2] = x + c.v[(o + k) * 2] / 20; R[k * 2 + 1] = z + c.v[(o + k) * 2 + 1] / 20; }
     o += n; for (let k = 0, j = n - 1; k < n; j = k++) ar += R[j * 2] * R[k * 2 + 1] - R[k * 2] * R[j * 2 + 1];
+    const t = aer ? tipoAero(ox + x, oz + z, t0, h, Math.abs(ar) / 2) : t0;
     anillos.push(R); if (occ) rellenar(occ, [R], S.EDIFICIO);
-    const sem = Math.floor(azar(ox + x * 4, oz + z * 4, 7) * 256), nv = nivelEn(ox + x, oz + z), r1 = azar(sem, i, 1), r2 = azar(sem, i, 2), cw = colorPared(t, nv, r1), ct = colorTecho(t, nv, r2), sg = ar > 0 ? 1 : -1;
+    const sem = Math.floor(azar(ox + x * 4, oz + z * 4, 7) * 256), nv = t === t0 ? nivelEn(ox + x, oz + z) : 3, r1 = azar(sem, i, 1), r2 = azar(sem, i, 2), cw = colorPared(t, nv, r1), ct = colorTecho(t, nv, r2), sg = ar > 0 ? 1 : -1;
     for (let k = 0; k < n; k++) {
       const a = sg > 0 ? k : n - 1 - k, b = sg > 0 ? (k + 1) % n : (2 * n - 2 - k) % n, ax = R[a * 2], az = R[a * 2 + 1], bx = R[b * 2], bz = R[b * 2 + 1], L = Math.hypot(bx - ax, bz - az); if (L < .1) continue;
       const nx = (bz - az) / L, nz = -(bx - ax) / L, fr = nivel ? 1 : dist((ax + bx) / 2 + nx * .3, (az + bz) / 2 + nz * .3) < 12 ? 1 : 0;
@@ -366,11 +368,12 @@ export const OBJ = { PARADERO: 1, SEMAFORO: 2, FAROL: 4, POSTE: 5, TORRE_ALTA: 6
 
 function detalles(c, vias, propias, alt, occ, en, ox, oz, cerca, polis) {
   const A = [], At = [], obj = [], aut = [], seg = [], cer = new Malla({ A: 1, N: 1, T: 1 }, 2048), cab = new Malla({ A: 1 }, 2048);
-  const arbol = (x, z, esp, esc) => { const r = Math.floor(azar(x * 16 + ox, z * 16 + oz, 3) * 256); A.push(x, alt(x, z), z, esc); At.push(esp, r, Math.floor(azar(r, x * 8, 5) * 256), 0); };
+  const aer = hayAerodromo(ox, oz, CELDA), libreDeAvion = (x, z) => !aer || aerodromo(x + ox, z + oz) !== 1;
+  const arbol = (x, z, esp, esc) => { if (!libreDeAvion(x, z)) return; const r = Math.floor(azar(x * 16 + ox, z * 16 + oz, 3) * 256); A.push(x, alt(x, z), z, esc); At.push(esp, r, Math.floor(azar(r, x * 8, 5) * 256), 0); };
   const ESC = [9, 6.4, 5, 10, 11, 11, 13, 8, 7, 2, 4, 15];
   for (let i = 0; i < c.nT; i++) { const x = (c.tx[i] / 65535) * CELDA, z = (c.tz[i] / 65535) * CELDA, q = en(x, z); if (q === S.EDIFICIO || q === S.CALLE) continue; const e = Math.min(11, c.tk[i] >> 4); arbol(x, z, e, Math.max(ESC[e] * .7, Math.min(ESC[e] * 1.5, (c.tk[i] & 15) * 2))); }
   const mapeados = c.nT > 60;
-  for (let i = 0; i < c.nO; i++) { const k = c.ok[i]; if (k === 3) continue; const x = (c.ox[i] / 65535) * CELDA, z = (c.oz[i] / 65535) * CELDA; if (k !== 6 && k !== 10 && en(x, z) === S.EDIFICIO) continue; obj.push(k === 11 ? 4 : k, x, alt(x, z), z, (c.oy[i] / 256) * 6.28319, c.ov[i]); }
+  for (let i = 0; i < c.nO; i++) { const k = c.ok[i]; if (k === 3) continue; const x = (c.ox[i] / 65535) * CELDA, z = (c.oz[i] / 65535) * CELDA; if ((k !== 6 && k !== 10 && en(x, z) === S.EDIFICIO) || !libreDeAvion(x, z)) continue; obj.push(k === 11 ? 4 : k, x, alt(x, z), z, (c.oy[i] / 256) * 6.28319, c.ov[i]); }
 
   for (const v of propias) {
     if (v.E || v.c > 6 || v.c < 2 || v.f & F.ENLACE) continue;
@@ -409,7 +412,7 @@ function detalles(c, vias, propias, alt, occ, en, ox, oz, cerca, polis) {
     // Postes con cables a un lado de la calle; faroles en las avenidas y el centro
     const farol = v.c <= 3 || (nv >= 2 && nv < 4), l = hs & 1 ? 1 : -1, sep = farol ? 30 : 34; let ant = null;
     if (v.c !== 6 || L > 60) for (let s = Math.max(5, m0 - 3); s < m1 + 2; s += sep) {
-      const [x, z, tx, tz] = punto(s, l * (hw + .42)), q = en(x, z); if (q === S.EDIFICIO || q === S.CALLE || q === 255) { ant = null; continue; }
+      const [x, z, tx, tz] = punto(s, l * (hw + .42)), q = en(x, z); if (q === S.EDIFICIO || q === S.CALLE || q === 255 || !libreDeAvion(x, z)) { ant = null; continue; }
       const y = alt(x, z) + .15, g = Math.atan2(tz * l, -tx * l), gy = Math.atan2(-(-tz * l), -(tx * l)); obj.push(farol ? OBJ.FAROL : OBJ.POSTE, x, y, z, gy, hs & 255);
       if (!farol) { if (ant) cables(cab, ant, [x, y, z], tx, tz, l); ant = [x, y, z]; }
       if (farol && v.c <= 3 && v.w > 14) { const [a, b] = punto(s + sep / 2, -l * (hw + .42)), o = en(a, b); if (o !== 1 && o !== 2 && o !== 255) obj.push(OBJ.FAROL, a, alt(a, b) + .15, b, gy + Math.PI, hs & 255); }

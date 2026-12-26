@@ -1,4 +1,5 @@
 // Vida de barrio: comida, Metro, taxi, repartos, encargos, postales y volantines.
+import { enPista } from '../mundo/aerodromos.js';
 import * as T from 'three';
 import { xz } from '../mundo/formato.js';
 import { Pieza } from '../mundo/piezas.js';
@@ -55,7 +56,7 @@ export class Actividades {
   }
   #cobrarVolantin(i, m) { const s = this.s; s.volantines.push(i); m.removeFromParent(); m.geometry.dispose(); this.vol.delete(i); const n = s.volantines.length; this.j.audio.ui('pista'); this.j.plata(2000, 'Volantín'); this.j.aviso(`Volantín ${n} de ${VOLANTINES.length}`); if (n % 10 === 0) { this.j.plata(n * 5000, `${n} volantines`); this.h.rep('barrio', 2); } }
   /** Avionetas y helicóptero estacionados en Tobalaba. */
-  #aerodromo(l) { const [px, pz] = L.pista, d = Math.hypot(l.x - px, l.z - pz), si = this.s.vuelo || this.s.modo === 'libre'; if (d > 900) { this.aviones = this.aviones.filter((v) => !v.fuera && v !== this.j.jug.auto && (this.j.flota.quitar(v), false)); return; } if (!si || d > 560 || !this.j.ciudad.celda(px, pz)?.occ || this.j.viajando) return; this.aviones = this.aviones.filter((v) => !v.fuera); const P = [['avioneta', px + 24, pz + 300, Math.PI, '#f6c416'], ['avioneta', px + 24, pz + 330, Math.PI, '#1d4fa0'], ['helicoptero', px + 30, pz + 262, 0, '#c8201d']]; for (const [i, [id, x, z, g, color]] of P.entries()) if (!this.aviones.some((v) => v.pto === i) && !(Math.hypot(l.x - x, l.z - z) < 25 && this.aviones.length)) { const v = this.j.flota.crear(id, x, z, g, { color, importante: true, mio: true, pto: i }); this.aviones.push(v); } }
+  #aerodromo(l) { const [px, pz] = L.pista, d = Math.hypot(l.x - px, l.z - pz), si = this.s.vuelo || this.s.modo === 'libre'; if (d > 900) { this.aviones = this.aviones.filter((v) => !v.fuera && v !== this.j.jug.auto && (this.j.flota.quitar(v), false)); return; } if (!si || d > 560 || !this.j.ciudad.celda(px, pz)?.occ || this.j.viajando) return; this.aviones = this.aviones.filter((v) => !v.fuera); for (const [i, [id, s0, d0, color]] of [['avioneta', 130, 17, '#f6c416'], ['avioneta', 162, 17, '#1d4fa0'], ['helicoptero', 205, 21, '#c8201d']].entries()) { const { x, z, giro: g } = enPista('tobalaba', s0, d0); if (!this.aviones.some((v) => v.pto === i) && !(Math.hypot(l.x - x, l.z - z) < 25 && this.aviones.length)) { const v = this.j.flota.crear(id, x, z, g, { color, importante: true, mio: true, pto: i }); this.aviones.push(v); } } }
 
   // ------------------------------------------------------------ tecla E
   accion(u) {

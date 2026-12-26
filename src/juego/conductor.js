@@ -15,33 +15,47 @@ export class Conductor {
 
   // ------------------------------------------------------------ ruta
   /** Calle donde está un punto; con giro prefiere la que va en ese sentido. */
-  #tramo(x, z, y, giro, max = 45) {
-    let m = null, md = 1e9; for (const t of this.j.red.tramos) {
+  #tramo(x, z, y, giro, max) { return this.#tramos(x, z, y, giro, max)[0]; }
+  /** Calles posibles de un punto, de la más a la menos probable: en los nudos viales hay varias muy juntas. */
+  #tramos(x, z, y, giro, max = 45) {
+    const l = []; let md = 1e9; for (const t of this.j.red.tramos) {
       if (t.cl > 7 || t.w < 3.3) continue; const P = t.P, n = t.n * 3; if (Math.min(Math.abs(P[0] - x), Math.abs(P[n - 3] - x)) > max + t.L || Math.min(Math.abs(P[2] - z), Math.abs(P[n - 1] - z)) > max + t.L) continue;
-      for (let i = 1; i < t.n; i++) {
-        const ax = P[i * 3 - 3], az = P[i * 3 - 1], bx = P[i * 3] - ax, bz = P[i * 3 + 2] - az, L2 = bx * bx + bz * bz || 1, u = lim(((x - ax) * bx + (z - az) * bz) / L2, 0, 1), px = ax + bx * u, pz = az + bz * u; let d = Math.hypot(px - x, pz - z); if (d > max || d > md) continue; const yy = P[i * 3 - 2] + (P[i * 3 + 1] - P[i * 3 - 2]) * u;
-        if (y !== undefined && Math.abs(yy - y) > 3.5) d += 60; d = Math.max(0, d - t.w * .4); if (giro !== undefined) { const c = Math.cos(Math.atan2(bx, bz) - giro); d += t.una ? (1 - c) * 3 : (1 - Math.abs(c)) * 4; } if (t.cl === 7) d += 4; if (d < md) { md = d; m = { t, s: t.s[i - 1] + u * Math.sqrt(L2), x: px, z: pz, giro: Math.atan2(bx, bz) }; }
-      }
-    } return m;
+      let m = null, me = 1e9; for (let i = 1; i < t.n; i++) {
+        const ax = P[i * 3 - 3], az = P[i * 3 - 1], bx = P[i * 3] - ax, bz = P[i * 3 + 2] - az, L2 = bx * bx + bz * bz || 1, u = lim(((x - ax) * bx + (z - az) * bz) / L2, 0, 1), px = ax + bx * u, pz = az + bz * u; let d = Math.hypot(px - x, pz - z); if (d > max || d > md + 9) continue; const yy = P[i * 3 - 2] + (P[i * 3 + 1] - P[i * 3 - 2]) * u;
+        if (y !== undefined && Math.abs(yy - y) > 3.5) d += 60; d = Math.max(0, d - t.w * .4); if (giro !== undefined) { const c = Math.cos(Math.atan2(bx, bz) - giro); d += t.una ? (1 - c) * 4 : (1 - Math.abs(c)) * 4; } if (t.cl === 7) d += 4; if (d < me) { me = d; m = { t, d, s: t.s[i - 1] + u * Math.sqrt(L2), x: px, z: pz, giro: Math.atan2(bx, bz) }; }
+      } if (m) { l.push(m); md = Math.min(md, me); }
+    } l.sort((p, q) => p.d - q.d); return l.filter((q) => q.d < md + 9).slice(0, 6);
   }
 
-  /** Camino más rápido por la red cercana entre dos puntos de calle: [{t, d, s0, s1}] en el sentido del avance. */
-  #buscar(a, b, guia) {
-    const lejosDe = guia ? (x, z) => { let m = 1e9; for (let i = 3; i < guia.length; i += 2) { const ax = guia[i - 3], az = guia[i - 2], dx = guia[i - 1] - ax, dz = guia[i] - az, u = lim(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); m = Math.min(m, (ax + dx * u - x) ** 2 + (az + dz * u - z) ** 2); } return Math.sqrt(m); } : null;
-    const contra = this.bravo ? 1.5 : 3.5, W = (t, d, L) => (L / Math.min(this.vel, (VEL[t.cl] || 5) * 1.25)) * (t.una && d < 0 ? (guia ? 8 : contra) : 1) * (lejosDe && L > 1 && Math.max(lejosDe(t.a.x, t.a.z), lejosDe(t.b.x, t.b.z)) > 9 ? 5 : 1), al = Math.cos(a.giro - this.v.giro) >= 0 ? 1 : -1, vuelta = 2.5 + Math.abs(this.v.vl) * .35;
-    let mejor = 1e9, fin = null; if (a.t === b.t) { const d = b.s >= a.s ? 1 : -1; mejor = W(a.t, d, Math.abs(b.s - a.s)) + (d === al ? 0 : vuelta); fin = { solo: d }; }
-    const v = ++vez, H = [], K = [], h = (n) => Math.hypot(n.x - b.x, n.z - b.z) / Math.min(this.vel, 24); let n = 0;
+  /** Camino más rápido por la red cercana desde un punto de calle hasta el mejor de los candidatos: [{t, d, s0, s1}] en el sentido del avance. */
+  #buscar(a, bs) {
+    const b0 = bs[0], ex = (b) => (b.d - b0.d) * .35;
+    const contra = this.bravo ? 1.5 : 3.5, W = (t, d, L) => (L / Math.min(this.vel, (VEL[t.cl] || 5) * 1.25)) * (t.una && d < 0 ? contra : 1), al = Math.cos(a.giro - this.v.giro) >= 0 ? 1 : -1, vuelta = 2.5 + Math.abs(this.v.vl) * .35;
+    let mejor = 1e9, fin = null; for (const b of bs) if (a.t === b.t) { const d = b.s >= a.s ? 1 : -1, c = W(a.t, d, Math.abs(b.s - a.s)) + (d === al ? 0 : vuelta) + ex(b); if (c < mejor) { mejor = c; fin = { solo: d, b }; } }
+    const v = ++vez, H = [], K = [], h = (n) => Math.hypot(n.x - b0.x, n.z - b0.z) / Math.min(this.vel, 24); let n = 0;
     const meter = (i, k) => { let c = n++; while (c > 0) { const p = (c - 1) >> 1; if (K[p] <= k) break; H[c] = H[p]; K[c] = K[p]; c = p; } H[c] = i; K[c] = k; };
     const sacar = () => { const r = H[0], i = H[--n], k = K[n]; let c = 0; for (;;) { let q = c * 2 + 1; if (q >= n) break; if (q + 1 < n && K[q + 1] < K[q]) q++; if (K[q] >= k) break; H[c] = H[q]; K[c] = K[q]; c = q; } H[c] = i; K[c] = k; return r; };
     const ver = (nd, g, de, e) => { if (nd.vz === v && nd.g <= g) return; nd.vz = v; nd.g = g; nd.de = de; nd.por = e; nd.ce = false; meter(nd, g + h(nd)); };
     ver(a.t.b, W(a.t, 1, a.t.L - a.s) + (al > 0 ? 0 : vuelta), null, { t: a.t, d: 1 }); ver(a.t.a, W(a.t, -1, a.s) + (al < 0 ? 0 : vuelta), null, { t: a.t, d: -1 });
     let q = 0; while (n && q++ < 2600) {
       const f = K[0], nd = sacar(); if (nd.ce || nd.vz !== v) continue; if (f >= mejor) break; nd.ce = true;
-      if (nd === b.t.a) { const g = nd.g + W(b.t, 1, b.s); if (g < mejor) { mejor = g; fin = { nd, d: 1 }; } } if (nd === b.t.b) { const g = nd.g + W(b.t, -1, b.t.L - b.s); if (g < mejor) { mejor = g; fin = { nd, d: -1 }; } }
+      for (const b of bs) { if (nd === b.t.a) { const g = nd.g + W(b.t, 1, b.s) + ex(b); if (g < mejor) { mejor = g; fin = { nd, d: 1, b }; } } if (nd === b.t.b) { const g = nd.g + W(b.t, -1, b.t.L - b.s) + ex(b); if (g < mejor) { mejor = g; fin = { nd, d: -1, b }; } } }
       for (const e of nd.l) { const t = e.t; if (t.cl > 7 || t.w < 3.3 || t === nd.por.t) continue; ver(e.d > 0 ? t.b : t.a, nd.g + W(t, e.d, t.L) + .5, nd, e); }
     }
-    if (!fin) return null; if (fin.solo) return [{ t: a.t, d: fin.solo, s0: fin.solo > 0 ? a.s : a.t.L - a.s, s1: fin.solo > 0 ? b.s : a.t.L - b.s }];
+    if (!fin) return null; const b = fin.b; if (fin.solo) return [{ t: a.t, d: fin.solo, s0: fin.solo > 0 ? a.s : a.t.L - a.s, s1: fin.solo > 0 ? b.s : a.t.L - b.s }];
     const l = [{ t: b.t, d: fin.d, s0: 0, s1: fin.d > 0 ? b.s : b.t.L - b.s }]; let nd = fin.nd, g = 0; while (nd && g++ < 400) { const e = nd.por; l.push({ t: e.t, d: e.d, s0: nd.de ? 0 : e.d > 0 ? a.s : a.t.L - a.s, s1: e.t.L }); nd = nd.de; } return l.reverse();
+  }
+
+  /** Camino por la red cercana pegado a la línea del GPS: llega lo más adelante que se pueda sin salirse de ella. */
+  #seguirLinea(a, G) {
+    const n = G.length / 2, S = new Float64Array(n), W = (t, d, L) => (L / Math.min(this.vel, (VEL[t.cl] || 5) * 1.25)) * (t.una && d < 0 ? 8 : 1); if (n < 2) return null; for (let i = 1; i < n; i++) S[i] = S[i - 1] + Math.hypot(G[i * 2] - G[i * 2 - 2], G[i * 2 + 1] - G[i * 2 - 1]);
+    const pr = (x, z, s0, s1) => { let md = 1e9, ms = 0; for (let i = 1; i < n; i++) { if (S[i] < s0) continue; if (S[i - 1] > s1) break; const ax = G[i * 2 - 2], az = G[i * 2 - 1], dx = G[i * 2] - ax, dz = G[i * 2 + 1] - az, u = lim(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = (ax + dx * u - x) ** 2 + (az + dz * u - z) ** 2; if (d < md) { md = d; ms = S[i - 1] + u * (S[i] - S[i - 1]); } } A.d = Math.sqrt(md); return ms; };
+    const v = ++vez, al = Math.cos(a.giro - this.v.giro) >= 0 ? 1 : -1, C = []; let m = null, mc = -1e9;
+    // Un tramo sirve si su mitad y su final van sobre la línea
+    const ver = (e, s0, L, av, g, de) => { const t = e.t, nd = e.d > 0 ? t.b : t.a, s1 = av + L * 1.3 + 14; if (nd.vz === v && nd.g <= g) return; this.j.red.punto(t, e.d > 0 ? s0 + L / 2 : t.L - s0 - L / 2, B); pr(B.x, B.z, av - 6, s1); if (A.d > 9.5) return; const q = pr(nd.x, nd.z, av - 6, s1); if (A.d > 9.5 && q < S[n - 1] - 2) return; nd.vz = v; nd.g = g; nd.de = de; nd.por = e; nd.av = q; nd.ce = false; C.push(nd); };
+    ver({ t: a.t, d: 1 }, a.s, a.t.L - a.s, 0, W(a.t, 1, a.t.L - a.s) + (al > 0 ? 0 : 5), null); ver({ t: a.t, d: -1 }, a.t.L - a.s, a.s, 0, W(a.t, -1, a.s) + (al < 0 ? 0 : 5), null);
+    for (let q = 0; C.length && q < 700; q++) { let k = 0; for (let i = 1; i < C.length; i++) if (C[i].g < C[k].g) k = i; const nd = C[k]; C[k] = C[C.length - 1]; C.pop(); if (nd.ce) continue; nd.ce = true; const c = nd.av - nd.g * .2; if (c > mc) { mc = c; m = nd; } if (nd.av > S[n - 1] - 3) continue; for (const e of nd.l) { const t = e.t; if (t.cl > 7 || t.w < 3.3 || t === nd.por.t) continue; ver(e, 0, t.L, nd.av, nd.g + W(t, e.d, t.L) + .3, nd); } }
+    if (!m || m.av < Math.min(45, S[n - 1] * .6)) return null; const l = []; for (let nd = m, g = 0; nd && g++ < 400; nd = nd.de) { const e = nd.por; l.push({ t: e.t, d: e.d, s0: nd.de ? 0 : e.d > 0 ? a.s : a.t.L - a.s, s1: e.t.L }); } return l.reverse();
   }
 
   /** Nodo del GPS que viene por la calle en que va el auto, y los puntos hasta llegar a él. */
@@ -52,15 +66,15 @@ export class Conductor {
   }
   /** Próximo punto de la ruta larga del GPS que ya está cargado, y la línea hasta él. */
   #porGps(m, a) {
-    const { v, j } = this, q = this.g; if (!q || Math.hypot(q.x - m.x, q.z - m.z) > 60 || this.lejosDe > 45) { const s = a && this.#desde(a), r = j.gps.ruta(v.x, v.z, m.x, m.z, s?.i); if (!r) return null; this.g = { x: m.x, z: m.z, p: s ? [...s.p, ...r.p] : r.p, k: 0 }; this.lejosDe = 0; }
+    const { v, j } = this, q = this.g; if (!q || Math.hypot(q.x - m.x, q.z - m.z) > 60 || this.lejosDe > 16) { const s = a && this.#desde(a), r = j.gps.ruta(v.x, v.z, m.x, m.z, s?.i); if (!r) return null; this.g = { x: m.x, z: m.z, p: s ? [...s.p, ...r.p] : r.p, k: 0 }; this.lejosDe = 0; }
     const g = this.g, P = g.p, n = P.length / 2; let b = g.k, bd = 1e9, bu = 0; for (let i = g.k; i < Math.min(n - 1, g.k + 60); i++) { const ax = P[i * 2], az = P[i * 2 + 1], dx = P[i * 2 + 2] - ax, dz = P[i * 2 + 3] - az, u = lim(((v.x - ax) * dx + (v.z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(ax + dx * u - v.x, az + dz * u - v.z); if (d < bd - .5) { bd = d; b = i; bu = u; } } g.k = b; this.lejosDe = bd;
     const linea = []; let L = 0, x = P[b * 2] + (P[b * 2 + 2] - P[b * 2]) * bu, z = P[b * 2 + 1] + (P[b * 2 + 3] - P[b * 2 + 1]) * bu, gx = x, gz = z; linea.push(x, z); for (let i = b + 1; i < n && L < 330; i++) { // avanza de a 30 m mientras el mapa esté cargado
-      const X = P[i * 2], Z = P[i * 2 + 1], d = Math.hypot(X - x, Z - z), N = Math.max(1, Math.ceil(d / 30)), x0 = x, z0 = z; let corta = false; for (let q = 1; q <= N; q++) { const X1 = x0 + ((X - x0) * q) / N, Z1 = z0 + ((Z - z0) * q) / N; if (!j.ciudad.celda(X1, Z1)?.occ || L > 330) { corta = true; break; } L += d / N; gx = X1; gz = Z1; linea.push(X1, Z1); } if (corta) break; x = X; z = Z; } return { x: gx, z: gz, L, linea, g: linea.length > 3 ? Math.atan2(gx - linea[linea.length - 4], gz - linea[linea.length - 3]) : undefined };
+      const X = P[i * 2], Z = P[i * 2 + 1], d = Math.hypot(X - x, Z - z), N = Math.max(1, Math.ceil(d / 30)), x0 = x, z0 = z; let corta = false; for (let q = 1; q <= N; q++) { const X1 = x0 + ((X - x0) * q) / N, Z1 = z0 + ((Z - z0) * q) / N; if (!j.ciudad.celda(X1, Z1)?.occ || L > 330) { corta = true; break; } L += d / N; gx = X1; gz = Z1; linea.push(X1, Z1); } if (corta) break; x = X; z = Z; } return { x: gx, z: gz, L, linea };
   }
 
   /** Sigue la línea del GPS, por la derecha, cuando la red cercana no alcanza para llegar. */
-  #porLinea() {
-    const { v } = this, P = this.g.p, n = P.length / 2, X = [], Z = []; let L = 0; for (let i = this.g.k; i < n && L < 260; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = P[b * 2] - P[a * 2], dz = P[b * 2 + 1] - P[a * 2 + 1], h = Math.hypot(dx, dz) || 1, x = P[i * 2] - (dz / h) * 2, z = P[i * 2 + 1] + (dx / h) * 2; if (X.length) { const d = Math.hypot(x - X[X.length - 1], z - Z[Z.length - 1]); if (d < .5) continue; L += d; } X.push(x); Z.push(z); }
+  #porLinea(G) {
+    const { v } = this, n = G.length / 2, X = [], Z = []; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = G[b * 2] - G[a * 2], dz = G[b * 2 + 1] - G[a * 2 + 1], h = Math.hypot(dx, dz) || 1, x = G[i * 2] - (dz / h) * 2, z = G[i * 2 + 1] + (dx / h) * 2; if (X.length && Math.hypot(x - X[X.length - 1], z - Z[Z.length - 1]) < .5) continue; X.push(x); Z.push(z); }
     if (X.length < 2) { this.#recta({ x: X[0] ?? v.x, z: Z[0] ?? v.z }, 5); return; } this.#fijar(X, Z, X.map(() => 2.2), X.map(() => -2.6), X.map(() => -9), false);
   }
   #recta(m, D) { const { v } = this, n = Math.max(2, Math.ceil(D / PASO) + 1), X = [], Z = []; for (let i = 0; i < n; i++) { const u = i / (n - 1); X.push(v.x + (m.x - v.x) * u); Z.push(v.z + (m.z - v.z) * u); } this.#fijar(X, Z, X.map(() => 5), X.map(() => -5), X.map(() => -9), true); this.recto = true; }
@@ -69,8 +83,8 @@ export class Conductor {
 
   #trazar(m, D) {
     const { v, j } = this; this.recto = false; if (D < this.directo && this.#despejado(m, D)) { this.#recta(m, D); this.tc = .4; return; }
-    const a = this.#tramo(v.x, v.z, v.y, v.giro, 60); let q = m, lejos = false; if (D > 420 || !j.ciudad.celda(m.x, m.z)?.occ) { q = this.#porGps(m, a); lejos = true; } const b = q && this.#tramo(q.x, q.z, lejos ? undefined : m.y, lejos ? q.g : undefined, lejos ? 14 : 60), l = a && b && this.#buscar(a, b, lejos ? q.linea : null);
-    if (!l) { if (!lejos) q = this.#porGps(m, a); if (q && q.L > 12) this.#porLinea(); else this.#recta(m, Math.max(1, D)); this.tc = 1.4; return; }
+    const a = this.#tramo(v.x, v.z, v.y, v.giro, 60); let q = m, lejos = false; if (D > 420 || !j.ciudad.celda(m.x, m.z)?.occ) { q = this.#porGps(m, a); lejos = true; } let l = null; if (lejos) { this.pie = null; if (a && q) { const G = q.linea; l = this.#seguirLinea(a, G); if (!l && G.length > 3) { const a2 = this.#tramo(G[0], G[1], v.y, Math.atan2(G[2] - G[0], G[3] - G[1]), 14); if (a2 && a2.t !== a.t) l = this.#seguirLinea(a2, G); } } } else { let b = this.#tramos(m.x, m.z, m.y, m.vl > 2 ? m.giro : undefined, 60); if (!b.length) b = this.#tramos(m.x, m.z, undefined, undefined, 220); l = a && b.length ? this.#buscar(a, b) : null; this.pie = l && { x: b[0].x, z: b[0].z, d: Math.hypot(b[0].x - m.x, b[0].z - m.z) }; }
+    if (!l) { if (!lejos) q = this.#porGps(m, a); if (q && q.L > 12) this.#porLinea(q.linea); else this.#recta(m, Math.max(1, D)); this.tc = 1.4; return; }
     const X = [], Z = [], R = [], I = [], C = [], pon = (x, z, r, i, c) => { const n = X.length; if (n && Math.hypot(X[n - 1] - x, Z[n - 1] - z) < .25) return; X.push(x); Z.push(z); R.push(r); I.push(i); C.push(c); }; let px = 0, pz = 0, ux = 0, uz = 0, hay = false;
     for (let k = 0; k < l.length; k++) {
       const e = l[k], t = e.t, d = e.d, hw = t.w / 2, m0 = .25 + v.t.w / 2; let s0 = e.s0, s1 = e.s1; const L = s1 - s0; if (k < l.length - 1) s1 -= Math.min(j.red.margen(t, d), L * .48); if (k) s0 += Math.min(j.red.margen(t, -d), L * .48);
@@ -122,7 +136,8 @@ export class Conductor {
   actualizar(dt) {
     const { v, j } = this; if (v.fuera || v.dano >= 1) { this.muerto = true; return; }
     const m = this.meta(), D = Math.hypot(m.x - v.x, m.z - v.z), c = v.ctrl; c.mano = 0; this.dist = D;
-    if (D < this.llegada) { c.ac = 0; c.fr = v.vl > .5 ? 1 : 0; c.dir = 0; c.mano = Math.abs(v.vl) < 1 ? 1 : 0; this.tc = 0; if (Math.abs(v.vl) < 1.5 && !this.llego) { this.llego = true; this.alLlegar?.(); } return; } this.llego = false;
+    // Llegó, o la calle no se acerca más al lugar
+    const pie = this.pie; if (D < this.llegada || (pie && pie.d > 36 && !this.recto && Math.hypot(pie.x - v.x, pie.z - v.z) < this.llegada + 3)) { c.ac = 0; c.fr = v.vl > .5 ? 1 : 0; c.dir = 0; c.mano = Math.abs(v.vl) < 1 ? 1 : 0; this.tc = 0; if (Math.abs(v.vl) < 1.5 && !this.llego) { this.llego = true; this.alLlegar?.(); } return; } this.llego = false;
     this.tc -= dt; if (this.c) this.#ubicar(); if (!this.c || this.tc <= 0 || this.des > 13 || (!this.c.fin && this.c.n - this.i < 50 && this.tc < 3.5)) this.#trazar(m, D); const q = this.c; this.te -= dt;
     const vl = Math.max(0, v.vl), i1 = Math.min(q.n - 1, this.i + Math.max(1, Math.round(lim(3.6 + vl * .42, 4, 17) / PASO))); this.off += lim((this.metaOff ?? 0) - this.off, -dt * (1.4 + vl * .24), dt * (1.4 + vl * .24));
     let ox = q.x[i1] - q.tz[i1] * this.off, oz = q.z[i1] + q.tx[i1] * this.off; if (i1 === q.n - 1 && q.fin && !this.recto) { ox = m.x; oz = m.z; } const an = dif(Math.atan2(ox - v.x, oz - v.z), v.giro), ld = Math.max(2.5, Math.hypot(ox - v.x, oz - v.z)); if (this.te <= 0) { this.te = .09 + Math.random() * .03; if (Math.abs(an) < 1.05) this.#esquivar(); else { this.vOb = 99; this.libre = 99; this.metaOff = 0; } }

@@ -29,7 +29,7 @@ export class Red {
   }
 
   #nodo(x, y, z, t, d) {
-    let nd = null; for (let j = -1; j <= 1 && !nd; j++) for (let i = -1; i <= 1; i++) { const q = this.nodos.get(llave(x + i, z + j)); if (q && Math.abs(q.x - x) < .5 && Math.abs(q.z - z) < .5 && Math.abs(q.y - y) < 2.5) { nd = q; break; } }
+    let nd = null; for (let j = -1; j <= 1 && !nd; j++) for (let i = -1; i <= 1; i++) { const k = llave(x + i, z + j); for (let e = 0; e < 4 && !nd; e++) { const q = this.nodos.get(k + e * .125); if (q && Math.abs(q.x - x) < .5 && Math.abs(q.z - z) < .5 && Math.abs(q.y - y) < 2.5) nd = q; } if (nd) break; } // puede haber dos cruces en el mismo punto: uno sobre el puente y otro debajo
     if (!nd) { let k = llave(x, z); while (this.nodos.has(k)) k += .125; nd = { x, y, z, k, l: [], hw: 0 }; this.nodos.set(k, nd); }
     nd.l.push({ t, d }); if (t.cl <= 7) nd.hw = Math.max(nd.hw, t.w / 2); return nd;
   }

@@ -6,6 +6,7 @@ import { texRuido, texLetreros, texHojas, texMurales } from './texturas.js';
 import { Cielo } from './cielo.js';
 import { Ciudad } from './ciudad.js';
 import { Hitos } from './hitos.js';
+import { Aeropuertos } from './aeropuertos.js';
 
 export const CALIDADES = {
   baja: { cerca: 150, medio: 1100, texCerca: 512, texLejos: 128, obreros: 1, paquetes: 8, sombras: 0, distSombra: 160, cartas: 16, radioArbol: 80, maxArboles: 500, radioObj: 110, terreno: 8, cordillera: 4, silueta: 45, dpr: 1, sat: 'ciudad_s.jpg', msaa: false },
@@ -28,12 +29,12 @@ export class Mundo {
     this.meta = meta; const rel = (this.rel = leerRelieve(await paso(abrir(b + 'relieve.json')), meta));
     const tx = (i, an) => { const t = new T.Texture(i); t.colorSpace = T.SRGBColorSpace; t.anisotropy = an; t.needsUpdate = true; return t; };
     U.uRuido.value = texRuido(); U.uLetras.value = texLetreros(); U.uHojas.value = texHojas(); U.uMural.value = texMurales();
-    this.sat = tx(sat, 8); this.cielo = new Cielo({ lejos: this.lejos, cerca: this.cerca, meta, rel, sat: this.sat, cordillera: tx(cor, 8), calidad: this.cal }); this.ciudad = new Ciudad({ escena: this.cerca, cielo: this.cielo, meta, rel, sat: this.sat, calidad: this.cal, base: b, msaa: this.cal.msaa }); this.hitos = new Hitos({ cerca: this.cerca, lejos: this.lejos, meta, rel, ciudad: this.ciudad }); avance(1);
+    this.sat = tx(sat, 8); this.cielo = new Cielo({ lejos: this.lejos, cerca: this.cerca, meta, rel, sat: this.sat, cordillera: tx(cor, 8), calidad: this.cal }); this.ciudad = new Ciudad({ escena: this.cerca, cielo: this.cielo, meta, rel, sat: this.sat, calidad: this.cal, base: b, msaa: this.cal.msaa }); this.hitos = new Hitos({ cerca: this.cerca, lejos: this.lejos, meta, rel, ciudad: this.ciudad }); this.aeropuertos = new Aeropuertos({ cerca: this.cerca, rel, ciudad: this.ciudad, material: this.hitos.mp }); avance(1);
   }
   ajustar() { const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.cal.dpr) * this.escala); this.r.setSize(w, h, false); for (const c of [this.cam, this.camL]) { c.aspect = w / h; c.updateProjectionMatrix(); } }
   dibujar() {
     const c = this.cam, l = this.camL, r = this.r; l.position.copy(c.position); l.quaternion.copy(c.quaternion); if (l.fov !== c.fov) { l.fov = c.fov; l.updateProjectionMatrix(); } U.uAncho.value = (2 * Math.tan((c.fov * Math.PI) / 360)) / (this.h * r.getPixelRatio());
-    this.hitos.actualizar(c.position.x, c.position.y, c.position.z); r.info.reset(); r.clear(); r.render(this.lejos, l); r.clearDepth(); r.render(this.cerca, c);
+    this.hitos.actualizar(c.position.x, c.position.y, c.position.z); this.aeropuertos.actualizar(c.position.x, c.position.z); r.info.reset(); r.clear(); r.render(this.lejos, l); r.clearDepth(); r.render(this.cerca, c);
   }
 }
 export { altura };
