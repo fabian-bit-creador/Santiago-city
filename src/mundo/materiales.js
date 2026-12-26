@@ -50,7 +50,7 @@ export function parchar(m, p) {
       .replace('#include <opaque_fragment>', `
         if(brillo>.001){ vec3 vv=normalize(cameraPosition-vMundo), nn=inverseTransformDirection(normal,viewMatrix), rr=reflect(-vv,nn); float fr=brillo+(1.-brillo)*pow(1.-max(dot(vv,nn),0.),5.)*min(1.,brillo*4.);
           float bl=floor(atan(rr.x,rr.z)*19.), hs=.012+.13*h1(bl)*h1(bl+5.)+.03*h1(floor(bl*.31)); vec3 q=mix(mix(uHoriz*(.3+.3*h1(bl+3.)),vec3(.15,.145,.14)*(1.-uNoche*.8),clamp((.02-rr.y)*3.,0.,1.)),colorCielo(rr),smoothstep(hs-.006,hs+.006,rr.y)); float sp=pow(max(dot(rr,uSolDir),0.),mix(600.,18.,rugo*rugo)); outgoingLight=mix(outgoingLight,q,fr*(1.-rugo*.7))+uSolCol*sp*fr*3.*(1.-uNoche)*(1.-rugo); }
-        ${p.sinFaros ? '' : 'outgoingLight+=diffuseColor.rgb*vec3(1.,.68,.36)*farol(vMundo,inverseTransformDirection(normal,viewMatrix))*4.6;'}
+        ${p.sinFaros ? '' : 'outgoingLight+=diffuseColor.rgb*vec3(1.,.68,.36)*farol(vMundo,inverseTransformDirection(normal,viewMatrix))*3.9;'}
         ${p.e || ''}
         #include <opaque_fragment>
         ${p.sinNiebla ? '' : 'gl_FragColor.rgb=niebla(gl_FragColor.rgb,vMundo);'}`);

@@ -48,8 +48,17 @@ export class Mision {
     const { j } = this, u = j.jug, D = Math.hypot(u.x - p.x, u.z - p.z); if (D > 1.05 && D < 4.5) return; const g0 = D > .3 ? Math.atan2(u.x - p.x, u.z - p.z) : p.giro ?? 0; let m = null, mv = -1; for (let i = 0; i < 12; i++) { const a = g0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * .52, q = { x: p.x + Math.sin(a) * 1.55, z: p.z + Math.cos(a) * 1.55 }, l = Math.min(3.4, j.ciudad.rayo(p.x, p.y + 1.4, p.z, Math.sin(a), 0, Math.cos(a), 3.4)), v = l - i * .12; if (l < 1.9) continue; if (v > mv) { mv = v; m = { ...q, a }; } } if (m) { u.poner(m.x, m.z, m.a + Math.PI); if (D > 4.5) j.camara.detras?.(); }
   }
   /** Plano sobre el hombro de b mirando a a. */
+  /** Plano de diálogo: por sobre el hombro de b, mirando a a. Descarta las tomas tapadas por muros o por alguien. */
   #plano(a, b) {
-    const { j } = this, dx = a.x - b.x, dz = a.z - b.z, D = Math.hypot(dx, dz) || 1, fx = dx / D, fz = dz / D, k = a.x + ',' + b.x; if (this.pk === k) return; this.pk = k; this.lado = this.lado || 1; let mej = null, mv = -1; for (const s of [this.lado, -this.lado]) for (const [at, la] of [[1.05, .62], [.35, .8], [-.4, 1.05]]) { const x = b.x - fx * at + -fz * la * s, z = b.z - fz * at + fx * la * s, y = b.y + 1.66, ex = a.x - x, ey = a.y + 1.5 - y, ez = a.z - z, R = Math.hypot(ex, ey, ez), l = Math.min(R, j.ciudad.rayo(x, y, z, ex / R, ey / R, ez / R, R)), r0 = j.ciudad.rayo(b.x, b.y + 1.5, b.z, (x - b.x) / Math.hypot(x - b.x, z - b.z), 0, (z - b.z) / Math.hypot(x - b.x, z - b.z), 1.6), v = (l > R - .3 ? 2 : 0) + (r0 > Math.hypot(x - b.x, z - b.z) + .2 ? 2 : 0) + (at > 1 ? .5 : at > 0 ? .3 : 0) + (s === this.lado ? .2 : 0); if (v > mv) { mv = v; mej = { x, y, z, mx: a.x, my: a.y + 1.5, mz: a.z, fov: 40 }; } } j.camara.fijar(mej, true); }
+    const { j } = this, dx = a.x - b.x, dz = a.z - b.z, D = Math.hypot(dx, dz) || 1, fx = dx / D, fz = dz / D, k = a.x + ',' + b.x; if (this.pk === k) return; this.pk = k; this.lado = this.lado || 1; let mej = null, mv = -1e9;
+    const otros = [...j.gente.lista.filter((p) => p !== a && p !== b && !p.v && Math.hypot(p.x - a.x, p.z - a.z) < 9), ...(a !== j.jug && b !== j.jug ? [j.jug] : [])];
+    for (const s of [this.lado, -this.lado]) for (const [at, la, al] of [[1.05, .62, 1.66], [.5, .85, 1.66], [-.35, 1.15, 1.62], [1.5, 1.1, 1.9], [-D * .5, 1.9, 1.7], [2.2, .3, 2.5]]) {
+      const x = b.x - fx * at - fz * la * s, z = b.z - fz * at + fx * la * s, y = b.y + al, ex = a.x - x, ey = a.y + 1.5 - y, ez = a.z - z, R = Math.hypot(ex, ey, ez), l = Math.min(R, j.ciudad.rayo(x, y, z, ex / R, ey / R, ez / R, R)), r = Math.hypot(x - b.x, z - b.z) || 1, r0 = j.ciudad.rayo(b.x, b.y + 1.5, b.z, (x - b.x) / r, 0, (z - b.z) / r, r + .4);
+      let v = (l > R - .3 ? 2 : 0) + (r0 > r + .2 ? 2 : 0) + (at > 1 ? .5 : at > 0 ? .3 : 0) - (al > 1.8 ? .3 : 0) + (s === this.lado ? .2 : 0); if (R < 1.1) v -= 4; if (r < .78) v -= 3;
+      for (const p of otros) { const px = p.x - x, pz = p.z - z, t = Math.max(0, Math.min(1, (px * ex + pz * ez) / (ex * ex + ez * ez || 1))), d = Math.hypot(px - ex * t, pz - ez * t); if (Math.hypot(px, pz) < .85) v -= 4; else if (d < .42 && t < .9) v -= 2.5; }
+      if (v > mv) { mv = v; mej = { x, y, z, mx: a.x, my: a.y + 1.5, mz: a.z, fov: 40 }; }
+    } j.camara.fijar(mej, true);
+  }
   camara(x, y, z, mx, my, mz, fov = 50, corte = true) { this.pk = null; this.j.camara.fijar({ x, y, z, mx, my, mz, fov }, corte); }
   async elegir(t, ops) { if (!this.viva) throw FIN; const u = this.j.jug; this.congelar(true); this.guia = { tipo: 'elegir', n: ops.length }; try { return await this.con(this.ui.elegir(t, ops)); } finally { this.guia = null; void u; this.congelar(false); } }
 

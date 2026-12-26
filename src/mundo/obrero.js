@@ -411,7 +411,7 @@ function detalles(c, vias, propias, alt, occ, en, ox, oz, cerca, polis) {
     if (!cerca) continue;
     // Postes con cables a un lado de la calle; faroles en las avenidas y el centro
     const farol = v.c <= 3 || (nv >= 2 && nv < 4), l = hs & 1 ? 1 : -1, sep = farol ? 30 : 34; let ant = null;
-    if (v.c !== 6 || L > 60) for (let s = Math.max(5, m0 - 3); s < m1 + 2; s += sep) {
+    if (v.c !== 6 || L > 24) for (let s = Math.max(5, m0 - 3); s < m1 + 2; s += sep) {
       const [x, z, tx, tz] = punto(s, l * (hw + .42)), q = en(x, z); if (q === S.EDIFICIO || q === S.CALLE || q === 255 || !libreDeAvion(x, z)) { ant = null; continue; }
       const y = alt(x, z) + .15, g = Math.atan2(tz * l, -tx * l), gy = Math.atan2(-(-tz * l), -(tx * l)); obj.push(farol ? OBJ.FAROL : OBJ.POSTE, x, y, z, gy, hs & 255);
       if (!farol) { if (ant) cables(cab, ant, [x, y, z], tx, tz, l); ant = [x, y, z]; }
