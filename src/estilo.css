@@ -6,7 +6,8 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap
 :focus-visible{outline:3px solid var(--az);outline-offset:2px}
 [hidden]{display:none!important}
 #ui{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-#ui.quieto .hud,#ui.escena .hud,#ui.escena .tacto{opacity:0}
+#ui.quieto .hud,#ui.escena .hud,#ui.quieto .tacto,#ui.escena .tacto,#ui.quieto .menutactil,#ui.escena .menutactil,#ui:has(.panel.eleccion) .avisos{opacity:0;pointer-events:none}
+#ui.quieto .tacto button,#ui.escena .tacto button,#ui.quieto .menutactil button,#ui.escena .menutactil button,#ui.escena .accion{pointer-events:none}
 .hud,.hud.tabla{position:absolute}.hud{transition:opacity .25s}
 
 /* Tablas de micro: madera pintada a mano */
@@ -95,7 +96,7 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .tactil .accion{bottom:calc(126px + var(--sb));padding:11px 18px}.tactil .accion kbd{display:none}
 .tactil .sub{bottom:calc(14px + var(--sb));width:min(560px,calc(100vw - 380px))}
 .menutactil{position:absolute;display:none;right:calc(12px + var(--sr));top:calc(66px + var(--st));gap:8px;transition:top .2s,opacity .2s}.tactil .menutactil{display:flex}#ui:has(.estrellas.si) .menutactil{top:calc(98px + var(--st))}
-#ui:has(.panel.eleccion) .tacto,#ui:has(.panel.eleccion) .menutactil,#ui.escena .menutactil{opacity:0;pointer-events:none}#ui:has(.panel.eleccion) .tacto button{pointer-events:none}
+#ui:has(.panel.eleccion) .tacto,#ui:has(.panel.eleccion) .menutactil{opacity:0;pointer-events:none}#ui:has(.panel.eleccion) .tacto button{pointer-events:none}
 .menutactil button{pointer-events:auto;width:46px;height:46px;border-radius:10px;border:2px solid rgba(255,255,255,.8);background:rgba(23,19,15,.5);color:#fff;font:700 13px/1 var(--txt);padding:0;display:grid;place-items:center}
 .menutactil svg,.tacto svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 @media(orientation:portrait){.tactil .sub{width:calc(100vw - 32px);bottom:calc(330px + var(--sb))}.tactil .objetivo{left:12px;right:12px;transform:none;max-width:none;top:calc(180px + var(--st))}.tactil .objetivo.no{transform:translateY(-14px)}.tactil .avisos{left:12px;transform:none;top:calc(262px + var(--st))}.tactil .mapa{width:min(38vw,190px)}.tactil .accion{bottom:calc(290px + var(--sb))}.tactil .tablero{right:auto;left:calc(16px + var(--sl));bottom:calc(14px + var(--sb));transform:none;text-align:left}}
@@ -114,6 +115,8 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .accion{bottom:calc(76px + var(--sb));font-size:16px}
 .tactil .accion{bottom:calc(62px + var(--sb));padding:10px 16px}
 }
+.tactil .radio{right:auto;left:calc(18px + var(--sl));bottom:calc(100px + var(--sb));text-align:left}
+#ui.escena .sub{bottom:calc(34px + var(--sb));width:min(760px,calc(100vw - 32px))}
 .tactil .cuenta .mas.si{margin-bottom:-22px}.tactil .cuenta .mas.si~.hora{visibility:hidden}
 
 /* Paneles */

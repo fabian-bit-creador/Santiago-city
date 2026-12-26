@@ -5,6 +5,7 @@ import { S, OBJ } from '../mundo/obrero.js';
 import { Pieza, METAL, LUZ } from '../mundo/piezas.js';
 import { materialPiezas, ORDEN_MOVIL } from '../mundo/materiales.js';
 import { frase } from './frases.js';
+import { caminoPie } from './caminos.js';
 
 const A = {}, B = {}, P = { x: 0, z: 0 }, SAL = {}, SUE = {}, lim = (v, a, b) => (v < a ? a : v > b ? b : v), az = Math.random, de = (l) => l[Math.floor(az() * l.length)];
 export const dif = (a, b) => { let d = a - b; while (d > Math.PI) d -= 6.283185; while (d < -Math.PI) d += 6.283185; return d; };
@@ -127,6 +128,16 @@ export class Gentio {
     p.atasco = Math.hypot(p.x - ax, p.z - bz) < vel * dt * .2 ? (p.atasco || 0) + dt : 0; p.fase += Math.hypot(p.vx, p.vz) * dt * (6.283 / (.9 + .42 * Math.max(.3, Math.hypot(p.vx, p.vz)))); return D;
   }
 
+  /** Va a un punto; si algo lo traba, busca por dónde rodearlo. Devuelve la distancia en línea recta. */
+  hacia(p, x, z, vel, dt, m = .5) {
+    const D = Math.hypot(x - p.x, z - p.z), v = p.via; if (v) {
+      if (Math.hypot(v.x - x, v.z - z) > Math.max(2.5, D * .3)) p.via = null;
+      else { const q = v.p, d = this.dirigir(p, q[v.k], q[v.k + 1], vel, dt, .3); if (d < .8) { v.k += 2; if (v.k >= q.length) p.via = null; } if (p.atasco > 1.4) { p.via = null; p.sinVia = this.t + 1; } return D; }
+    }
+    const a = (p.av ||= { x, z, d: 1e9, t: 0 }); if (Math.hypot(a.x - x, a.z - z) > 2.5) { a.x = x; a.z = z; a.d = D; a.t = 0; } else if (D < a.d - .4 || D < 1.5) { a.d = D; a.t = 0; } else a.t += dt;
+    this.dirigir(p, x, z, vel, dt, m); if ((a.t > 1.2 || p.atasco > .7) && D > 1.5 && this.t > (p.sinVia || 0)) { p.sinVia = this.t + 2.5; a.t = 0; a.d = 1e9; if (Math.abs(p.y - this.j.ciudad.terreno(p.x, p.z)) < 2) { const q = caminoPie(this.j, p.x, p.z, x, z, { max: 130 }); if (q?.length) { p.via = { x, z, p: q, k: 0 }; p.atasco = 0; p.rodea = 0; } } } return D;
+  }
+
   /** Avance por la vereda. Calcula x,z y la dirección. */
   #riel(p) { const c = p.cam, t = c.t, off = (this.vereda(t, c.lado * c.d) ?? t.w / 2 + 1) * c.lado + (t.cl === 8 || t.cl === 9 ? lim(p.jit * 3, -t.w * .38, t.w * .38) : p.jit * .8) + c.des; this.j.red.punto(t, c.d > 0 ? c.s : t.L - c.s, A); p.dx = A.tx * c.d; p.dz = A.tz * c.d; p.x = A.x - p.dz * off; p.z = A.z + p.dx * off; }
   #esquina(p) { // elige el siguiente tramo y prepara el cruce
@@ -151,7 +162,7 @@ export class Gentio {
   #perdido(p) { const j = this.j; if (!p.amb && !p.vuelve) { p.est = 'fijo'; p.gesto = 'quieto'; p.x0 = p.x; p.z0 = p.z; p.g0 = p.giro; return; } const c = j.red.cercano(p.x, p.z, 28, (t) => t.cl >= 2 && !t.alto); if (!c) { if (p.d2 > 1200) this.quitar(p); else { p.est = 'fijo'; p.gesto = 'celular'; p.x0 = p.x; p.z0 = p.z; p.g0 = p.giro; } return; } j.red.punto(c.t, c.s, A); const sg = (p.z - A.z) * A.tx - (p.x - A.x) * A.tz > 0 ? 1 : -1, d = az() < .5 ? 1 : -1, off = this.vereda(c.t, sg); if (off === null) { p.est = 'fijo'; p.gesto = 'quieto'; p.x0 = p.x; p.z0 = p.z; p.g0 = p.giro; return; } p.cam = { t: c.t, d, s: d > 0 ? c.s : c.t.L - c.s, lado: sg * d, des: 0 }; p.jit ??= 0; const x = p.x, z = p.z; this.#riel(p); const X = p.x, Z = p.z; p.x = x; p.z = z; if (Math.hypot(X - x, Z - z) > 1) { p.est = 'ir'; p.meta = { x: X, z: Z, vel: p.paso, fin: () => { p.est = 'camina'; } }; } else p.est = 'camina'; }
   caminar(p) { p.vuelve = true; p.cam = null; this.#perdido(p); }
   /** Orden de ir a un punto. Devuelve una promesa que se cumple al llegar. */
-  ir(p, x, z, o = {}) { return new Promise((fin) => { p.pegado = false; p.est = 'ir'; p.t = 0; p.meta = { x, z, vel: o.vel ?? 1.6, m: o.m ?? .5, fin: () => { p.est = 'fijo'; p.gesto = o.gesto || 'quieto'; p.x0 = p.x; p.z0 = p.z; p.g0 = o.giro ?? p.giro; fin(true); } }; }); }
+  ir(p, x, z, o = {}) { return new Promise((fin) => { p.pegado = false; p.est = 'ir'; p.t = 0; p.av = null; p.via = o.via?.length ? { x, z, p: o.via, k: 0 } : null; p.meta = { x, z, lim: 12 + (Math.hypot(x - p.x, z - p.z) / (o.vel ?? 1.6)) * 2.2, vel: o.vel ?? 1.6, m: o.m ?? .5, fin: () => { p.est = 'fijo'; p.gesto = o.gesto || 'quieto'; p.x0 = p.x; p.z0 = p.z; p.g0 = o.giro ?? p.giro; fin(true); } }; }); }
   seguir(p, o, dist = 2.2) { p.est = 'sigue'; p.sigue = o; p.dist = dist; p.pegado = false; }
 
   // ------------------------------------------------------------ cuadro
@@ -164,9 +175,9 @@ export class Gentio {
   #paso(p, dt, d2) {
     const j = this.j, u = j.jug; switch (p.est) {
       case 'camina': if (p.cam) this.#camina(p, dt, d2); else this.#perdido(p); if (d2 < 16 && p.valor > .5 && !(p.mudo > this.t) && az() < dt * .06 && !u.auto) this.decir(p, j.clima.lluvia > .3 ? 'lluvia' : j.noche ? 'noche' : 'saludo'); break;
-      case 'fijo': { if (p.pegado) { p.vx = p.vz = 0; } else { const D = Math.hypot(p.x0 - p.x, p.z0 - p.z); if (D > .5 && !p.suelto) this.dirigir(p, p.x0, p.z0, 1.4, dt, .25); else { p.vx *= 1 - Math.min(1, dt * 9); p.vz *= 1 - Math.min(1, dt * 9); if (d2 < 900) this.mover(p, dt); } } let g = p.g0; if (p.atento && d2 < 49 && !p.pegado) g = Math.atan2(u.x - p.x, u.z - p.z); if (Math.hypot(p.vx, p.vz) < .3) p.giro += dif(g, p.giro) * Math.min(1, dt * 5); if (p.charla && d2 < 400 && az() < dt * .05) this.decir(p, 'charla', 3); if (p.vende === 'feria' && d2 < 500 && az() < dt * .09) this.decir(p, 'feria', 2.5); break; }
-      case 'ir': { const m = p.meta, D = this.dirigir(p, m.x, m.z, m.vel, dt, m.m || .5); if (D < (m.m || .5) + .05) m.fin(); else if (p.atasco > 2.5 || p.t > 90) { if (d2 > 900 || p.t > 90 || p.atasco > 7) { p.x = m.x; p.z = m.z; p.y = j.ciudad.suelo(p.x, p.z, p.y + 2, 1).y; m.fin(); } } break; }
-      case 'sigue': { const o = p.sigue; if (o.auto && o.auto.pas && !p.auto) { const v = o.auto, D = Math.hypot(v.x - p.x, v.z - p.z); if (Math.hypot(v.vx, v.vz) < 3 && v.pas.length < (v.t.asi || 5) - 1) { if (D < v.t.L / 2 + 1.1 || p.t > 14) this.subir(p, v); else this.dirigir(p, v.x, v.z, 5.4, dt, 1); break; } if (D > 60) { p.t = 0; break; } } const D = Math.hypot(o.x - p.x, o.z - p.z); if (D > 70 || p.atasco > 4) { const g = Math.atan2(j.mira.x, j.mira.z); P.x = o.x - Math.sin(g) * 6; P.z = o.z - Math.cos(g) * 6; j.ciudad.chocar(P, .4, o.y, 1.7); p.x = P.x; p.z = P.z; p.y = j.ciudad.suelo(p.x, p.z, o.y + 1, 1).y; p.atasco = 0; } if (D > p.dist + (p.movia ? 0 : 1)) { p.movia = true; this.dirigir(p, o.x, o.z, D > 9 ? 6.2 : D > 4 ? 4.2 : 1.9, dt, p.dist * .8); } else { p.movia = false; this.dirigir(p, p.x, p.z, 0, dt, 9); p.giro += dif(Math.atan2(o.x - p.x, o.z - p.z), p.giro) * Math.min(1, dt * 3); } break; }
+      case 'fijo': { if (p.pegado) { p.vx = p.vz = 0; } else { const D = Math.hypot(p.x0 - p.x, p.z0 - p.z); if (D > .5 && !p.suelto) this.hacia(p, p.x0, p.z0, 1.4, dt, .25); else { p.vx *= 1 - Math.min(1, dt * 9); p.vz *= 1 - Math.min(1, dt * 9); if (d2 < 900) this.mover(p, dt); } } let g = p.g0; if (p.atento && d2 < 49 && !p.pegado) g = Math.atan2(u.x - p.x, u.z - p.z); if (Math.hypot(p.vx, p.vz) < .3) p.giro += dif(g, p.giro) * Math.min(1, dt * 5); if (p.charla && d2 < 400 && az() < dt * .05) this.decir(p, 'charla', 3); if (p.vende === 'feria' && d2 < 500 && az() < dt * .09) this.decir(p, 'feria', 2.5); break; }
+      case 'ir': { const m = p.meta, D = this.hacia(p, m.x, m.z, m.vel, dt, m.m || .5), lim = m.lim || 90; if (D < (m.m || .5) + .05) { p.via = null; m.fin(); } else if (p.atasco > 2.5 || p.t > lim) { if (d2 > 1600 || p.t > lim * 1.6 || p.atasco > 9) { p.via = null; p.x = m.x; p.z = m.z; p.y = j.ciudad.suelo(p.x, p.z, p.y + 2, 1).y; m.fin(); } } break; }
+      case 'sigue': { const o = p.sigue; if (o.auto && o.auto.pas && !p.auto) { const v = o.auto, D = Math.hypot(v.x - p.x, v.z - p.z); if (Math.hypot(v.vx, v.vz) < 3 && v.pas.length < (v.t.asi || 5) - 1) { if (D < v.t.L / 2 + 1.1 || p.t > 14) this.subir(p, v); else this.hacia(p, v.x, v.z, 5.4, dt, 1); break; } if (D > 60) { p.t = 0; break; } } const D = Math.hypot(o.x - p.x, o.z - p.z); if (D > 70 || p.atasco > 4) { p.via = null; const g = Math.atan2(j.mira.x, j.mira.z); P.x = o.x - Math.sin(g) * 6; P.z = o.z - Math.cos(g) * 6; j.ciudad.chocar(P, .4, o.y, 1.7); p.x = P.x; p.z = P.z; p.y = j.ciudad.suelo(p.x, p.z, o.y + 1, 1).y; p.atasco = 0; } if (D > p.dist + (p.movia ? 0 : 1)) { p.movia = true; this.hacia(p, o.x, o.z, D > 9 ? 6.2 : D > 4 ? 4.2 : 1.9, dt, p.dist * .8); } else { p.movia = false; this.dirigir(p, p.x, p.z, 0, dt, 9); p.giro += dif(Math.atan2(o.x - p.x, o.z - p.z), p.giro) * Math.min(1, dt * 3); } break; }
       case 'huye': { if (p.t < 0) break; const dx = p.x - p.hx, dz = p.z - p.hz, D = Math.hypot(dx, dz) || 1; p.ang ??= (az() - .5) * .9; const c = Math.cos(p.ang), s = Math.sin(p.ang); this.dirigir(p, p.x + ((dx * c + dz * s) / D) * 9, p.z + ((-dx * s + dz * c) / D) * 9, p.tipo === 'mayor' ? 3 : 4.6 + p.valor, dt); if (p.atasco > .5) { p.ang += 1.5; p.atasco = 0; } if (p.t > p.dur) { p.ang = undefined; if (p.sigue) p.est = 'sigue'; else if (p.puesto || !p.amb) { p.est = p.amb ? 'camina' : 'fijo'; p.cam = null; if (p.amb) this.#perdido(p); } else this.#perdido(p); } break; }
       case 'agacha': p.vx = p.vz = 0; if (p.t > 7) this.#perdido(p); break;
       case 'llama': p.vx = p.vz = 0; if (p.t > 5.5) { j.policia?.reporte(p.x, p.z); this.#perdido(p); } break;
@@ -187,7 +198,14 @@ export class Gentio {
     if (p.arma === 'pistola') { p.ver = (p.ver || 0) - dt; if (p.ver < 0) { p.ver = .3 + az() * .2; const y = o.y + 1.2 - (p.y + 1.4), L = Math.hypot(dx, y, dz) || 1; p.ve = D < 42 && j.ciudad.rayo(p.x, p.y + 1.4, p.z, dx / L, y / L, dz / L, L) > L - .8; }
       if (p.ve && D < 34) { p.apunta = Math.min(1, (p.apunta || 0) + dt * 3); p.giro += dif(ang, p.giro) * Math.min(1, dt * 8); if (D < 6) { p.vx = (-dx / D) * 1.6; p.vz = (-dz / D) * 1.6; } else if (D > 20) { p.vx = (dx / D) * 2.2; p.vz = (dz / D) * 2.2; } else { p.vx *= .9; p.vz *= .9; } this.mover(p, dt); if (p.cd < 0 && p.apunta >= 1 && !(o === j.jug && j.jug.rendido)) { p.cd = .85 + az() * 1.1; const vo = au ? Math.hypot(au.vx, au.vz) : Math.hypot(o.vx, o.vz), pr = lim(.82 - D * .017 - vo * .03, .12, .8) * (p.punteria || 1), yo = p.y + 1.42, yt = o.y + (au ? .9 : 1.15) - yo; let ax = dx, bz = dz, cy = yt; if (az() > pr) { const e = .08 + az() * .07, sg = az() < .5 ? 1 : -1; ax += dz * e * sg; bz -= dx * e * sg; cy += (az() - .4) * 1.2; } const L = Math.hypot(ax, cy, bz); this.disparar(p, p.x + (dx / D) * .5, yo, p.z + (dz / D) * .5, ax / L, cy / L, bz / L, 60, p.dano || 8); } return; } p.apunta = 0; }
     if (D > 70 && !p.terco) { p.obj = null; p.est = 'fijo'; p.x0 = p.x; p.z0 = p.z; p.g0 = p.giro; if (p.amb) this.#perdido(p); p.alPerder?.(p); return; }
-    const al = au ? au.t.w / 2 + 1 : p.arma === 'bate' ? 1.5 : 1.15; if (D > al) { this.dirigir(p, o.x, o.z, au ? 5.6 : Math.min(5.5, 3.2 + D * .5), dt, al * .8); if (p.bando === 'policia') j.policia?.cerca(p, o, D); return; }
+    if (o === j.jug && !au && p.bando !== 'policia' && D < 6) { // pelean por turnos: los demás rodean
+      if (!(p.turno > this.t)) {
+        if (p.turno) { p.turno = 0; p.espera = this.t + 1.2 + az() * 1.6; } let n = 0; for (const q of this.lista) if (q !== p && q.turno > this.t && q.est === 'pelea' && q.obj === o) n++;
+        if (n < (j.dureza > 1.2 ? 3 : j.dureza < .8 ? 1 : 2) && this.t > (p.espera || 0)) p.turno = this.t + 2.8 + az() * 2.2;
+        else { p.gira ||= az() < .5 ? -1 : 1; const a = ang + Math.PI + p.gira * .5, R = 3.3; this.dirigir(p, o.x + Math.sin(a) * R, o.z + Math.cos(a) * R, D < 2.4 ? 3 : 1.5, dt, .3); if (p.atasco > .6) { p.gira *= -1; p.atasco = 0; } p.giro += dif(ang, p.giro) * Math.min(1, dt * 14); return; }
+      }
+    }
+    const al = au ? au.t.w / 2 + 1 : p.arma === 'bate' ? 1.5 : 1.15; if (D > al) { this.hacia(p, o.x, o.z, au ? 5.6 : Math.min(5.5, 3.2 + D * .5), dt, al * .8); if (p.bando === 'policia') j.policia?.cerca(p, o, D); return; }
     p.vx *= 1 - Math.min(1, dt * 9); p.vz *= 1 - Math.min(1, dt * 9); this.mover(p, dt); p.giro += dif(ang, p.giro) * Math.min(1, dt * 9); if (p.bando === 'policia' && j.policia?.cerca(p, o, D)) return; if (p.cd < 0 && o.est !== 'caido' && !(o === j.jug && j.jug.caido > 0)) { p.dg = p.golpe = p.arma === 'bate' ? .62 : .46; p.kg = p.arma === 'bate' ? 3 : az() < .2 ? 2 : az() < .5 ? 1 : 0; p.cd = .75 + az() * 1.1; }
   }
 

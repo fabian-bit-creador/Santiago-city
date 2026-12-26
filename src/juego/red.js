@@ -84,14 +84,17 @@ export class Gps {
   nodo(x, z) {
     const g = this.g, a = Math.floor((x - X0) / HB), b = Math.floor((z - Z0) / HB); let m = -1, md = 1e18; for (let r = 0; r < 14; r++) { for (let j = b - r; j <= b + r; j++) for (let i = a - r; i <= a + r; i++) { if (r && j !== b - r && j !== b + r && i !== a - r && i !== a + r) continue; if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) continue; for (let k = this.cab[j * this.nx + i]; k >= 0; k = this.sig[k]) { if (g.ini[k + 1] === g.ini[k]) continue; const d = (g.x[k] - x) ** 2 + (g.z[k] - z) ** 2; if (d < md) { md = d; m = k; } } } if (m >= 0 && md < (r * HB) ** 2) break; } return m;
   }
-  /** Ruta en auto más rápida. Devuelve {p:[x,z,...], largo} o null. */
-  ruta(x0, z0, x1, z1, desde) {
+  /** Arcos al revés, para caminar contra el sentido de los autos. */
+  #inversa() { if (this.inv) return this.inv; const g = this.g, n = g.n, m = g.ini[n], ini = new Int32Array(n + 1), fin = new Int32Array(m), arco = new Int32Array(m); for (let k = 0; k < m; k++) ini[g.fin[k] + 1]++; for (let i = 0; i < n; i++) ini[i + 1] += ini[i]; const c = ini.slice(); for (let i = 0; i < n; i++) for (let k = g.ini[i]; k < g.ini[i + 1]; k++) { const q = c[g.fin[k]]++; fin[q] = i; arco[q] = k; } return (this.inv = { ini, fin, arco }); }
+  /** Ruta más rápida en auto, o a pie si `pie`. Devuelve {p:[x,z,...], largo} o null. */
+  ruta(x0, z0, x1, z1, desde, pie = false) {
     if (!this.listo) return null; const g = this.g, a = desde ?? this.nodo(x0, z0), b = this.nodo(x1, z1); if (a < 0 || b < 0) return null; const vez = ++this.vez, { costo, de, marca, cerr } = this, H = [], K = []; let n = 0;
     const meter = (i, k) => { let c = n++; while (c > 0) { const p = (c - 1) >> 1; if (K[p] <= k) break; H[c] = H[p]; K[c] = K[p]; c = p; } H[c] = i; K[c] = k; };
     const sacar = () => { const r = H[0], i = H[--n], k = K[n]; let c = 0; for (;;) { let q = c * 2 + 1; if (q >= n) break; if (q + 1 < n && K[q + 1] < K[q]) q++; if (K[q] >= k) break; H[c] = H[q]; K[c] = K[q]; c = q; } H[c] = i; K[c] = k; return r; };
-    const h = (i) => Math.hypot(g.x[i] - g.x[b], g.z[i] - g.z[b]) / 23; costo[a] = 0; de[a] = -1; marca[a] = vez; meter(a, h(a)); let ok = false;
+    const v = pie ? this.#inversa() : null, h = (i) => Math.hypot(g.x[i] - g.x[b], g.z[i] - g.z[b]) / (pie ? 1.5 : 23), abre = (i, j, L, c) => { if (Math.hypot(g.x[i] - g.x[j], g.z[i] - g.z[j]) > L + 3) return; if (marca[j] !== vez || c < costo[j]) { costo[j] = c; marca[j] = vez; de[j] = i; meter(j, c + h(j)); } }, paso = (k) => (g.clase[k] < 1 ? 8 : g.clase[k] < 2 ? 1.5 : 1); costo[a] = 0; de[a] = -1; marca[a] = vez; meter(a, h(a)); let ok = false;
     while (n) {
       const i = sacar(); if (cerr[i] === vez) continue; cerr[i] = vez; if (i === b) { ok = true; break; }
+      if (pie) { for (let k = g.ini[i]; k < g.ini[i + 1]; k++) { const j = g.fin[k], L = g.largo[k] / 4; if (cerr[j] !== vez) abre(i, j, L, costo[i] + (L / 1.5) * paso(k)); } for (let q = v.ini[i]; q < v.ini[i + 1]; q++) { const j = v.fin[q], k = v.arco[q], L = g.largo[k] / 4; if (cerr[j] !== vez) abre(i, j, L, costo[i] + (L / 1.5) * paso(k)); } continue; }
       const cruce = g.ini[i + 1] - g.ini[i] > 2 ? 1.1 : .25; for (let k = g.ini[i]; k < g.ini[i + 1]; k++) { const j = g.fin[k]; if (cerr[j] === vez) continue; const L = g.largo[k] / 4; if (Math.hypot(g.x[i] - g.x[j], g.z[i] - g.z[j]) > L + 3) continue; const c = costo[i] + L / (VEL[g.clase[k]] || 4) + (g.clase[k] > 1 ? cruce : 0); if (marca[j] !== vez || c < costo[j]) { costo[j] = c; marca[j] = vez; de[j] = i; meter(j, c + h(j)); } }
     }
     if (!ok) return null; const p = []; let L = 0; for (let i = b, u = -1; i >= 0; u = i, i = de[i]) { p.push(g.z[i], g.x[i]); if (u >= 0) L += Math.hypot(g.x[i] - g.x[u], g.z[i] - g.z[u]); } p.reverse(); return { p, largo: L, tiempo: costo[b] };
