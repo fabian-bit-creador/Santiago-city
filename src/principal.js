@@ -13,7 +13,7 @@ const ajustes = { calidad: movil ? 'baja' : memoria >= 8 ? 'alta' : 'media', res
 const avance = (p, t) => { const l = $('cargaL'); if (!l) return; l.style.setProperty('--p', p); [...l.children].forEach((e, i) => e.classList.toggle('si', p >= i / (l.children.length - 1) - .01)); if (t) $('cargaP').textContent = t; };
 const falla = (t, d) => { menu.replaceChildren(h('div.tabla.blanca.carga', { role: 'alert' }, h('span', null, t), d ? h('p', null, d) : null, h('p', null, h('button.boton', { type: 'button', onclick: () => location.reload() }, 'Intentar de nuevo')))); };
 
-let j, m, modo = 'portada', ant = 0;
+let j, m, modo = 'portada', ant = 0, retoma = false;
 // Tomas de la portada: x, altura, z, rumbo, caída, hora y desplazamiento
 const TOMAS = [[3560, 74, -2060, 38, -4, 19.55, 5, -4], [470, 26, -470, 325, -3, 9.4, 3, -5], [2420, 62, 15900, 74, -5, 8.1, 7, 1], [2500, 210, -1300, 262, -9, 19.75, -9, 2]];
 let toma = 0, tt = 0;
@@ -29,11 +29,11 @@ function aplicar() { const a = ajustes; j.audio.vol = { todo: a.volumen, musica:
 
 function inicio() {
   modo = 'portada'; j.listo = false; j.entrada.libre = true; j.entrada.soltar(); ui.classList.add('quieto'); portada.hidden = false; toma = 0; tt = 0; j.apurado = false; const g = j.historia.guardada(), B = (t, f, s) => h('button', { type: 'button', onclick: f }, t, s ? h('small', null, s) : null);
-  menu.replaceChildren(...[g ? B('Continuar', () => jugar('continuar'), g.txt) : null, B('Nueva partida', () => (g ? confirmar() : jugar('nueva')), g ? null : 'Nilo Huerta vuelve a La Pintana'), B('Paseo libre', () => jugar('libre'), 'Toda la ciudad, sin misiones'), B('Ajustes', () => j.ui.verAjustes()), B('Controles', () => j.ui.verControles()), B('Créditos', () => j.ui.verCreditos())].filter(Boolean)); ponerToma();
+  menu.replaceChildren(...[g ? B('Continuar', () => jugar('continuar'), retoma ? 'El juego se actualizó. Sigue donde estabas' : g.txt) : null, B('Nueva partida', () => (g ? confirmar() : jugar('nueva')), g ? null : 'Nilo Huerta vuelve a La Pintana'), B('Paseo libre', () => jugar('libre'), 'Toda la ciudad, sin misiones'), B('Ajustes', () => j.ui.verAjustes()), B('Controles', () => j.ui.verControles()), B('Créditos', () => j.ui.verCreditos())].filter(Boolean)); ponerToma();
 }
 function confirmar() { menu.replaceChildren(h('button', { type: 'button', onclick: () => jugar('nueva') }, 'Borrar y empezar de nuevo', h('small', null, 'Se pierde la partida guardada')), h('button', { type: 'button', onclick: inicio }, 'Volver')); }
 async function jugar(k) {
-  j.audio.iniciar(); j.audio.ui('elige'); menu.querySelectorAll('button').forEach((b) => { b.disabled = true; }); await j.ui.telon(true, 'Santiago'); portada.hidden = true; ui.classList.remove('quieto'); j.entrada.libre = false; modo = 'juego'; j.listo = true; j.pausado = false; ant = performance.now(); j.entrada.capturar(); await j.historia.empezar(k); j.ui.ajustar();
+  retoma = false; j.audio.iniciar(); j.audio.ui('elige'); menu.querySelectorAll('button').forEach((b) => { b.disabled = true; }); await j.ui.telon(true, 'Santiago'); portada.hidden = true; ui.classList.remove('quieto'); j.entrada.libre = false; modo = 'juego'; j.listo = true; j.pausado = false; ant = performance.now(); j.entrada.capturar(); await j.historia.empezar(k); j.ui.ajustar();
 }
 function ponerToma() { const [x, y, z, r, c, hora] = TOMAS[toma]; j.hora = m.cielo.hora = hora; m.cielo.actualizar(); ver(x, y, z, r, c); m.ciudad.apuro = true; }
 function ver(x, y, z, rumbo, caida, hora) { if (hora !== undefined) { m.cielo.hora = j.hora = hora; m.cielo.actualizar(); } const g = m.ciudad.terreno(x, z); m.cam.fov = 58; m.cam.near = .3; m.cam.updateProjectionMatrix(); m.cam.position.set(x, g + y, z); m.cam.rotation.set((caida * Math.PI) / 180, (-rumbo * Math.PI) / 180, 0, 'YXZ'); m.cam.updateMatrixWorld(); }
@@ -48,4 +48,8 @@ function cuadro(t) {
 /** Baja o sube la resolución para que el juego vaya fluido. */
 function medir(ms) { if (ajustes.resolucion !== 'auto') { if (m.escala !== 1) { m.escala = 1; m.ajustar(); } return; } if (ms > 250) return; med += (ms - med) * .05; if (++n < 45) return; n = 0; if (med > 25 && m.escala > .5) { tope = Math.min(tope, m.escala - .04); m.escala = Math.max(.5, m.escala * (med > 40 ? .78 : .89)); m.ajustar(); bien = 0; } else if (med < 18.5 && m.escala < tope && ++bien > 5) { bien = 0; m.escala = Math.min(tope, m.escala + .07); m.ajustar(); } }
 
-iniciar();
+// Cuando la página se actualiza con alguien jugando, la versión nueva recibe la partida de la anterior.
+const hot = prueba ? null : window.claude?.hot; let partio = false;
+const arrancar = (d) => { if (partio) return; partio = true; if (d?.partida?.v === 1) { retoma = !!d.jugando; if (!leer('partida')) escribir('partida', d.partida); } iniciar(); };
+hot?.snapshot?.(() => { if (!j?.historia) return {}; const jugando = modo === 'juego'; if (jugando) j.guardar?.(); const p = leer('partida'); return p ? { jugando, partida: { ...p, postales: Object.fromEntries(Object.keys(p.postales || {}).map((k) => [k, 1])) } } : {}; });
+if (hot?.ready) { hot.ready(arrancar); setTimeout(arrancar, 4000); } else arrancar(hot?.data);
