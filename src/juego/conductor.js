@@ -1,0 +1,18 @@
+// Chofer automático para persecuciones, escoltas y huidas: sigue el GPS con la física real del auto.
+const dif = (a, b) => { let d = a - b; while (d > Math.PI) d -= 6.283185; while (d < -Math.PI) d += 6.283185; return d; }, lim = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+export class Conductor {
+  /** meta: {x,z} o función que lo entrega. o: {vel (m/s), directo (m), alLlegar, llegada (m), bravo} */
+  constructor(j, v, meta, o = {}) { Object.assign(this, { j, v, vel: 17, directo: 32, llegada: 7, bravo: false }, o); this.meta = typeof meta === 'function' ? meta : () => meta; this.pr = 0; this.k = 0; this.tr = 0; this.atras = 0; v.modo = 'libre'; v.dormido = false; v.importante = true; }
+  actualizar(dt) {
+    const { v, j } = this; if (v.fuera || v.dano >= 1) { this.muerto = true; return; } const m = this.meta(), dx = m.x - v.x, dz = m.z - v.z, D = Math.hypot(dx, dz), c = v.ctrl; c.mano = 0; this.dist = D; if (D < this.llegada) { c.ac = 0; c.fr = v.vl > .5 ? 1 : 0; c.dir = 0; c.mano = Math.abs(v.vl) < 1 ? 1 : 0; if (Math.abs(v.vl) < 1.5 && !this.llego) { this.llego = true; this.alLlegar?.(); } return; } this.llego = false;
+    this.pr -= dt; if (this.pr <= 0 && D > this.directo) { this.pr = 2.2 + Math.random(); const r = j.gps.ruta(v.x, v.z, m.x, m.z); this.p = r?.p; this.k = 0; if (this.p) { // salta los puntos que ya quedaron atrás
+      let b = 0, bd = 1e9; for (let i = 0; i < Math.min(8, this.p.length / 2); i++) { const d = Math.hypot(this.p[i * 2] - v.x, this.p[i * 2 + 1] - v.z); if (d < bd) { bd = d; b = i; } } this.k = b; } }
+    let ox = m.x, oz = m.z, curva = 0; if (D > this.directo && this.p) { const P = this.p, mira = 6 + Math.abs(v.vl) * .62; while (this.k < P.length / 2 - 1 && Math.hypot(P[this.k * 2] - v.x, P[this.k * 2 + 1] - v.z) < mira) this.k++; ox = P[this.k * 2]; oz = P[this.k * 2 + 1]; if (this.k < P.length / 2 - 1) { const a = Math.atan2(ox - v.x, oz - v.z), b = Math.atan2(P[this.k * 2 + 2] - ox, P[this.k * 2 + 3] - oz); curva = Math.abs(dif(b, a)); } if (this.k > 0) { const ax = P[this.k * 2 - 2], az = P[this.k * 2 - 1], L = Math.hypot(ox - ax, oz - az) || 1, w = Math.min(1.6, L * .1); ox -= ((oz - az) / L) * w; oz += ((ox - ax) / L) * w; } }
+    const s = Math.sin(v.giro), k = Math.cos(v.giro); let an = dif(Math.atan2(ox - v.x, oz - v.z), v.giro), vo = this.vel; vo = Math.min(vo, 5 + 24 * Math.max(0, 1 - Math.abs(an) * 1.15), curva > .5 ? 8 + Math.hypot(ox - v.x, oz - v.z) * .55 : 99); if (D < 45 && !this.bravo) vo = Math.min(vo, 4 + D * .42);
+    // Esquiva lo que tenga adelante
+    const vis = 5 + Math.abs(v.vl) * .9; let es = 0; j.flota.cercanos(v.x + s * vis * .6, v.z + k * vis * .6, vis, (o) => { if (o === v || (this.bravo && o === j.jug.auto)) return; const ax = o.x - v.x, az = o.z - v.z, a = ax * s + az * k, b = ax * k - az * s; if (a < 0 || a > vis + o.t.L * .5 || Math.abs(b) > (v.t.w + o.t.w) / 2 + .5) return; const cierre = v.vl - (o.vx * s + o.vz * k); if (cierre < .5) return; es += (b > 0 ? -1 : 1) * (1 - a / (vis + 3)) * .7; if (a < 4 + v.vl * .45) vo = Math.min(vo, Math.max(2.5, (o.vx * s + o.vz * k) + 2)); }); an = lim(an + es, -1.6, 1.6);
+    if (this.atras > 0) { this.atras -= dt; c.ac = 0; c.fr = 1; c.dir = -Math.sign(an || 1); return; } c.dir = lim(an * 2.1, -1, 1); const e = vo - v.vl; c.ac = lim(e * .5, 0, 1); c.fr = e < -1.2 && v.vl > 1 ? lim(-e * .22, 0, 1) : 0; if (Math.abs(an) > 1.1 && v.vl > 9) c.mano = 1;
+    this.tr = Math.abs(v.vl) < 1 && c.ac > .3 ? this.tr + dt : 0; if (this.tr > 1.3) { this.tr = 0; this.atras = 1.1 + Math.random() * .7; this.trabado = (this.trabado || 0) + 1; }
+  }
+}

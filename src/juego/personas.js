@@ -13,10 +13,11 @@ export const ROPA = { POLERA: 0, POLERON: 1, PARKA: 2, TERNO: 3, CAMISA: 4, POLI
 
 // ---------------------------------------------------------------- malla
 class Cuerpo {
-  constructor() { this.P = []; this.B = []; this.O = []; this.Z = []; this.I = []; }
+  constructor(esc = 1) { this.P = []; this.B = []; this.O = []; this.Z = []; this.I = []; this.esc = esc; }
   get n() { return this.P.length / 3; }
   /** Une anillos. a: {c:[x,y,z], r:[a,b], h:[hueso,hueso2,peso2], e:exponente} ; eje 'y' (vertical) o 'z' (pies). */
   tubo(an, seg, zona, vari = 0, o = {}) {
+    if (this.esc < 1) { seg = Math.max(5, Math.round(seg * this.esc)); if (an.length > 6) an = an.filter((_, i) => i === 0 || i === an.length - 1 || i % 2 === 0); }
     const i0 = this.n, eje = o.eje || 'y', arco = o.arco || Math.PI * 2, ini = o.ini || 0, abierto = arco < 6.28, m = abierto ? seg + 1 : seg;
     for (const a of an) for (let i = 0; i < m; i++) {
       const t = ini + (i / seg) * arco, ex = 2 / (a.e || 2), s = Math.sin(t), c = Math.cos(t), u = Math.sign(s) * Math.abs(s) ** ex, v = Math.sign(c) * Math.abs(c) ** ex, dx = u * a.r[0], dz = v * a.r[1];
@@ -41,8 +42,8 @@ class Cuerpo {
 const CAB = [[1.503, .026, .028, .04], [1.516, .044, .05, .03], [1.54, .057, .07, .017], [1.572, .0655, .083, .007], [1.608, .072, .092, .001], [1.645, .0755, .0965, -.002], [1.68, .0765, .0985, -.005], [1.71, .0715, .0925, -.008], [1.735, .056, .073, -.011], [1.75, .032, .042, -.013], [1.756, .006, .008, -.013]];
 function enCabeza(y) { let i = 0; while (i < CAB.length - 2 && CAB[i + 1][0] < y) i++; const a = CAB[i], b = CAB[i + 1], t = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]; }
 
-function armar() {
-  const m = new Cuerpo(), cb = [H.CABEZA], seg = 14;
+function armar(esc = 1) {
+  const m = new Cuerpo(esc), cb = [H.CABEZA], seg = 14;
   // Cabeza, cuello, nariz y orejas
   m.tubo(CAB.map(([y, a, b, z]) => ({ c: [0, y, z], r: [a, b], h: cb, e: 2.25 })), 16, Z.CABEZA);
   m.tubo([{ c: [0, 1.43, -.014], r: [.062, .062], h: [H.PECHO] }, { c: [0, 1.485, -.012], r: [.053, .057], h: [H.PECHO, H.CABEZA, .4] }, { c: [0, 1.55, -.004], r: [.052, .06], h: cb }], 10, Z.PIEL, 0, { tapas: false });
@@ -62,7 +63,7 @@ function armar() {
   m.tubo([{ c: [.103, .05, -.088], r: [.022, .03], h: [D] }, { c: [.103, .054, -.075], r: [.034, .05], h: [D] }, { c: [.103, .056, -.03], r: [.041, .056], h: [D] }, { c: [.103, .052, .03], r: [.043, .052], h: [D] }, { c: [.105, .041, .08], r: [.0465, .041], h: [D] }, { c: [.105, .032, .13], r: [.044, .032], h: [D] }, { c: [.104, .026, .165], r: [.034, .026], h: [D] }, { c: [.103, .02, .183], r: [.016, .014], h: [D] }].map((a) => ({ e: 2.8, ...a })), 9, Z.ZAPATO, 0, { eje: 'z' }); m.espejo(k);
   // Pelo: capas sobre la cabeza con borde propio. f, l, a: altura del borde adelante, al lado y atrás
   const capa = (vari, { f, l, a, g, gt = g, z = Z.PELO, filas = 5, techo = 1.756, cae = 0, ancho = 1 }) => {
-    const i0 = m.n, S = 14; for (let j = 0; j <= filas; j++) for (let i = 0; i < S; i++) { const t = (i / S) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), bo = c > 0 ? l + (f - l) * c ** 1.4 : l + (a - l) * (-c) ** 1.2, u = j / filas, y = bo + (techo + gt - bo) * Math.sin(u * 1.5708) ** .9, yc = Math.min(1.7555, Math.max(1.505, bo + (1.7555 - bo) * Math.sin(u * 1.5708) ** .9)), [rx, rz, zc] = enCabeza(yc), gg = g * (j === 0 ? .55 : 1) + (gt - g) * u, bajo = y < 1.56 ? (1.56 - y) : 0; const ex = 2 / 2.25, uu = Math.sign(s) * Math.abs(s) ** ex, vv = Math.sign(c) * Math.abs(c) ** ex; m.P.push(uu * (Math.max(rx, bajo ? .062 : 0) + gg) * ancho * (1 + bajo * cae), y, zc + vv * (Math.max(rz, bajo ? .078 : 0) + gg) - bajo * .1); m.O.push(uu, 0, vv); m.B.push(H.CABEZA, H.PECHO, Math.min(.75, bajo * 5), 0); m.Z.push(z, vari); }
+    const i0 = m.n, S = esc < 1 ? 8 : 14; if (esc < 1) filas = 3; for (let j = 0; j <= filas; j++) for (let i = 0; i < S; i++) { const t = (i / S) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), bo = c > 0 ? l + (f - l) * c ** 1.4 : l + (a - l) * (-c) ** 1.2, u = j / filas, y = bo + (techo + gt - bo) * Math.sin(u * 1.5708) ** .9, yc = Math.min(1.7555, Math.max(1.505, bo + (1.7555 - bo) * Math.sin(u * 1.5708) ** .9)), [rx, rz, zc] = enCabeza(yc), gg = g * (j === 0 ? .55 : 1) + (gt - g) * u, bajo = y < 1.56 ? (1.56 - y) : 0; const ex = 2 / 2.25, uu = Math.sign(s) * Math.abs(s) ** ex, vv = Math.sign(c) * Math.abs(c) ** ex; m.P.push(uu * (Math.max(rx, bajo ? .062 : 0) + gg) * ancho * (1 + bajo * cae), y, zc + vv * (Math.max(rz, bajo ? .078 : 0) + gg) - bajo * .1); m.O.push(uu, 0, vv); m.B.push(H.CABEZA, H.PECHO, Math.min(.75, bajo * 5), 0); m.Z.push(z, vari); }
     for (let j = 0; j < filas; j++) for (let i = 0; i < S; i++) { const q = i0 + j * S + i, w = i0 + j * S + (i + 1) % S; m.I.push(q, w, w + S, q, w + S, q + S); }
     const t = m.n, [, , zc] = enCabeza(1.7555); m.P.push(0, techo + gt + .002, zc); m.O.push(0, 0, 0); m.B.push(H.CABEZA, H.CABEZA, 0, 0); m.Z.push(z, vari); for (let i = 0; i < S; i++) m.I.push(i0 + filas * S + i, i0 + filas * S + (i + 1) % S, t);
   };
@@ -86,11 +87,12 @@ function armar() {
 
 // ---------------------------------------------------------------- material
 const COLS = 56, VP = /* glsl */`
-attribute vec3 aO; attribute vec4 aB; attribute vec2 aZ; uniform highp sampler2D uGente; varying vec3 vR; flat varying float vZ; flat varying int vId;
-mat4 hueso(int b){ vec4 a=texelFetch(uGente,ivec2(b*3,gl_InstanceID),0),c=texelFetch(uGente,ivec2(b*3+1,gl_InstanceID),0),d=texelFetch(uGente,ivec2(b*3+2,gl_InstanceID),0); return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.); }
-float dato(int i){ return texelFetch(uGente,ivec2(48+i,gl_InstanceID),0).a; }`;
+attribute vec3 aO; attribute vec4 aB; attribute vec2 aZ; uniform highp sampler2D uGente; uniform vec2 uFila; varying vec3 vR; flat varying float vZ; flat varying int vId;
+#define FILA (int(uFila.x)+int(uFila.y)*gl_InstanceID)
+mat4 hueso(int b){ vec4 a=texelFetch(uGente,ivec2(b*3,FILA),0),c=texelFetch(uGente,ivec2(b*3+1,FILA),0),d=texelFetch(uGente,ivec2(b*3+2,FILA),0); return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.); }
+float dato(int i){ return texelFetch(uGente,ivec2(48+i,FILA),0).a; }`;
 const V = /* glsl */`{
-  vId=gl_InstanceID; vR=position; vZ=aZ.x; int z=int(aZ.x+.5); float va=aZ.y, pelo=dato(0), ropa=dato(1), manga=dato(3), pierna=dato(4), masa=dato(5), ex=dato(6); bool ver=true;
+  vId=FILA; vR=position; vZ=aZ.x; int z=int(aZ.x+.5); float va=aZ.y, pelo=dato(0), ropa=dato(1), manga=dato(3), pierna=dato(4), masa=dato(5), ex=dato(6); bool ver=true;
   if(z==6||z==7||(z==8&&va<100.)) ver=abs(va-pelo)<.5; else if(va>119.5&&va<120.5) ver=pierna>1.5; else if(va>120.5) ver=mod(floor(ex/2.),2.)>.5; else if(va>99.5) ver=abs(va-100.-ropa)<.5;
   vec3 q=position; float mujer=mod(ex,2.), y=q.y;
   if(z==2||(z==8&&va>99.5&&va<119.5)){ float inf=ropa==2.?.026:ropa==1.?.013:ropa==3.||ropa==5.?.009:.003; inf*=smoothstep(.87,.93,y)*smoothstep(1.475,1.42,y); inf+=masa*(.05*exp(-pow((y-1.07)/.13,2.))*(q.z>0.?1.35:.7)+.018*smoothstep(1.46,1.3,y)); inf+=mujer*(-.017*exp(-pow((y-1.09)/.08,2.))-.012*smoothstep(1.24,1.4,y)+.008*exp(-pow((y-.92)/.06,2.))+(q.z>0.?.03*exp(-pow((y-1.29)/.05,2.))*smoothstep(.02,.07,abs(q.x))*smoothstep(.17,.1,abs(q.x)):0.)); q+=aO*inf; }
@@ -190,14 +192,16 @@ const RL = new Float32Array(16 * 9), PL = new Float32Array(16 * 3);
 export class Gente {
   constructor(escena, cap = 96, sombra = true) {
     this.cap = cap; this.d = new Float32Array(cap * COLS * 4); this.tx = new T.DataTexture(this.d, COLS, cap, T.RGBAFormat, T.FloatType); this.tx.magFilter = this.tx.minFilter = T.NearestFilter; const un = { uGente: { value: this.tx } };
-    const g = armar(); this.tris = g.index.count / 3; const op = { clave: 'gente', uniforms: un, vp: VP, v: V, fp: FP, f: FR };
-    this.mat = parchar(new T.MeshLambertMaterial({ side: T.DoubleSide }), op); this.m = new T.Mesh(g, this.mat); this.m.customDepthMaterial = parchar(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), { clave: 'gente', uniforms: un, vp: VP, v: V }); this.m.frustumCulled = false; this.m.castShadow = sombra; this.m.receiveShadow = true; escena.add(this.m); this.n = 0; this.foco = new T.Vector3();
+    this.m = []; this.foco = new T.Vector3(); this.n = this.nl = 0;
+    for (const [esc, fila] of [[1, new T.Vector2(0, 1)], [.55, new T.Vector2(cap - 1, -1)]]) {
+      const g = armar(esc), u = { ...un, uFila: { value: fila } }, m = new T.Mesh(g, parchar(new T.MeshLambertMaterial({ side: T.DoubleSide }), { clave: 'gente', uniforms: u, vp: VP, v: V, fp: FP, f: FR })); m.customDepthMaterial = parchar(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), { clave: 'gente', uniforms: u, vp: VP, v: V }); m.frustumCulled = false; m.castShadow = sombra && (esc === 1 || sombra === 2); m.receiveShadow = true; m.userData.tris = g.index.count / 3; escena.add(m); this.m.push(m);
+    }
   }
   /** Comienza un cuadro. Las posiciones se guardan relativas a este punto. */
-  abrir(x, y, z) { this.n = 0; this.foco.set(Math.round(x), Math.round(y), Math.round(z)); this.m.position.copy(this.foco); }
+  abrir(x, y, z) { this.n = this.nl = 0; this.foco.set(Math.round(x), Math.round(y), Math.round(z)); for (const m of this.m) m.position.copy(this.foco); }
   /** Agrega una persona: p = {x,y,z,giro,pose,look,inclina}. Devuelve su fila. */
-  poner(p) {
-    if (this.n >= this.cap) return -1; const i = this.n++, o = i * COLS * 4, d = this.d, q = p.pose, e = p.look.alto; huesos(q);
+  poner(p, lejos = false) {
+    if (this.n + this.nl >= this.cap) return -1; const i = lejos ? this.cap - 1 - this.nl++ : this.n++, o = i * COLS * 4, d = this.d, q = p.pose, e = p.look.alto; huesos(q);
     const cy = Math.cos(p.giro), sy = Math.sin(p.giro), inc = p.inclina || 0, ci = Math.cos(inc), si = Math.sin(inc), tx = p.x - this.foco.x, ty = p.y - this.foco.y, tz = p.z - this.foco.z;
     for (let b = 0; b < 16; b++) {
       const r = b * 9, t = b * 3, R = REP[b], k = o + b * 12; // M = T * Ry * Rz(inc) * S * [R | pos - R*rep]
@@ -210,7 +214,7 @@ export class Gente {
   }
   /** Matriz de mundo de un hueso ya puesto en este cuadro (para objetos en la mano). */
   matriz(i, b, m = new T.Matrix4()) { const k = i * COLS * 4 + b * 12, d = this.d; const R = REP[b]; m.set(d[k], d[k + 1], d[k + 2], d[k + 3], d[k + 4], d[k + 5], d[k + 6], d[k + 7], d[k + 8], d[k + 9], d[k + 10], d[k + 11], 0, 0, 0, 1); const x = m.elements; const px = d[k] * R[0] + d[k + 1] * R[1] + d[k + 2] * R[2] + d[k + 3], py = d[k + 4] * R[0] + d[k + 5] * R[1] + d[k + 6] * R[2] + d[k + 7], pz = d[k + 8] * R[0] + d[k + 9] * R[1] + d[k + 10] * R[2] + d[k + 11]; x[12] = px + this.foco.x; x[13] = py + this.foco.y; x[14] = pz + this.foco.z; return m; }
-  cerrar() { this.m.geometry.instanceCount = this.n; this.m.visible = this.n > 0; this.tx.needsUpdate = true; }
+  cerrar() { this.m.forEach((m, i) => { const n = i ? this.nl : this.n; m.geometry.instanceCount = n; m.visible = n > 0; }); this.tx.needsUpdate = true; }
 }
 function huesos(q) {
   for (let b = 0; b < 16; b++) {
