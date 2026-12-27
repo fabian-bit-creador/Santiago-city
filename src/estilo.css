@@ -89,7 +89,7 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .tacto button.p{background:rgba(23,19,15,.78)}.tacto button.gr{width:78px;height:78px;font-size:15px}.tacto button.si{background:var(--am);color:var(--ti)}
 .palanca{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:3px solid rgba(255,255,255,.55);background:rgba(23,19,15,.25);opacity:0;pointer-events:none}.palanca.si{opacity:1}
 .palanca i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(255,255,255,.82)}
-.tactil .mapa{bottom:auto;top:calc(12px + var(--st));left:calc(12px + var(--sl));width:clamp(120px,21vw,190px)}.tactil .letrero span{display:none}
+.tactil .mapa{bottom:auto;top:calc(12px + var(--st));left:calc(12px + var(--sl));width:clamp(120px,21vw,190px)}.tactil .letrero span{display:none}.tactil .letrero b{display:block;white-space:nowrap;text-overflow:ellipsis}
 .tactil .objetivo{left:50%;transform:translateX(-50%);top:calc(12px + var(--st));max-width:min(380px,44vw);padding:5px 11px 6px}.tactil .objetivo b{font-size:17px}.tactil .objetivo.no{transform:translate(-50%,-20px)}
 .tactil .avisos{left:50%;transform:translateX(-50%);top:calc(96px + var(--st))}
 .tactil .tablero{right:50%;transform:translateX(50%);bottom:calc(10px + var(--sb));text-align:center}.tactil .tablero b{font-size:34px}.tactil .tablero:not(.aire) p{display:none}
@@ -166,7 +166,7 @@ dl.datos{display:grid;grid-template-columns:auto 1fr;gap:5px 18px;margin:12px 0 
 .hipo{display:grid;gap:8px;margin:10px 0}.hipo button{display:flex;gap:10px;text-align:left;background:#fff;border:2px solid #b9b295;border-radius:8px;padding:10px 12px;font-weight:600;line-height:1.3;min-height:48px;align-items:flex-start}.hipo button::before{content:"";flex:none;width:20px;height:20px;border:2.5px solid var(--ti);border-radius:4px;margin-top:1px}.hipo button.si{border-color:var(--az);background:#eef3fc}.hipo button.si::before{background:var(--az);box-shadow:inset 0 0 0 3px #fff}.hipo button.bien{border-color:var(--ve);background:#e8f5ec}.hipo button.mal{border-color:var(--ro);background:#fbe9e7}
 .boton{background:var(--am);border:3px solid var(--ti);border-radius:8px;font:400 20px/1.1 var(--alto);padding:10px 20px;min-height:46px;box-shadow:0 3px 0 rgba(0,0,0,.4)}.boton:disabled{opacity:.5}.boton.b{background:#fff}
 .nota{font-weight:600;color:#8d1512}
-@media(max-width:720px){.libro{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.libro nav{grid-auto-flow:column;grid-auto-columns:minmax(140px,auto);overflow-x:auto;padding:10px;touch-action:pan-x}.libro nav h2{display:none}.hojas{padding:16px 14px 24px 40px;max-height:calc(100dvh - 130px)}}
+@media(max-width:720px){.libro{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.libro nav{grid-auto-flow:column;grid-auto-columns:minmax(140px,auto);overflow-x:auto;padding:10px 68px 10px 10px;touch-action:pan-x}.libro nav h2{display:none}.hojas{padding:16px 14px 24px 40px;max-height:calc(100dvh - 130px)}}
 
 /* Teléfono */
 .fono{position:absolute;right:calc(26px + var(--sr));bottom:calc(20px + var(--sb));width:min(330px,calc(100vw - 32px));max-height:calc(100dvh - 40px);background:#101317;border-radius:30px;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.55);display:flex;flex-direction:column}
