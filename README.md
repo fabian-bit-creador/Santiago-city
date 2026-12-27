@@ -31,7 +31,7 @@ Después abre `http://localhost:8000`.
 | Correr | Mayús | Palanca hasta el borde |
 | Subir o bajar de un vehículo | F | Botón |
 | Usar, conversar | E, T | Botón, icono de arriba |
-| Volar | Mayús da potencia, ratón o flechas dirigen | Botón Potencia y palanca |
+| Volar | W da potencia, Espacio y C suben y bajan, A y D giran | Botones Potencia, Sube y Baja, y palanca |
 | Mapa, cuaderno, teléfono | M, Tab, N | Iconos de arriba |
 | Pausa | Esc | Icono de pausa |
 

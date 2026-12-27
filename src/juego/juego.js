@@ -19,7 +19,7 @@ export const LUGARES = {
   hospitales: [['Posta Central', -33.44205, -70.63735], ['Hospital del Salvador', -33.4362, -70.6236], ['Hospital Sótero del Río', -33.5772, -70.5812], ['Hospital Padre Hurtado', -33.5487, -70.6318], ['Hospital San Juan de Dios', -33.4373, -70.6822], ['Hospital de Maipú', -33.5122, -70.7755]].map(([nom, a, b]) => ({ nom, p: xz(a, b) })),
   comisarias: [['Primer Cuartel Centro', -33.4359, -70.6574], ['Cuartel La Pintana', -33.5862, -70.6292], ['Cuartel Puente Alto', -33.6078, -70.5792], ['Cuartel Providencia', -33.4284, -70.6167], ['Cuartel Maipú', -33.5107, -70.7583]].map(([nom, a, b]) => ({ nom, p: xz(a, b) })),
 };
-const A = {}, _m = new T.Matrix4(), _q = new T.Matrix4();
+const A = {}, _m = new T.Matrix4(), _q = new T.Matrix4(), _v = new T.Vector3();
 
 export class Juego {
   constructor(mundo, entrada) {
@@ -33,6 +33,8 @@ export class Juego {
   /** Altura del suelo a nivel de calle (sin contar techos). */
   piso(x, z) { return this.ciudad.suelo(x, z, this.ciudad.terreno(x, z) + 1.2, .8, {}).y; }
   aviso(t, k) { this.ui?.aviso(t, k); }
+  /** Recuerda los controles al subirse a una nave. */
+  ayudaVuelo(v) { const t = this.entrada.tactil; this.aviso(v.t.aire === 'ala' ? (t ? 'Mantén Potencia y despega sola. Sube y Baja mueven la nariz, la palanca gira' : 'Mantén W y despega sola. Espacio sube, C baja, A y D giran, S frena') : t ? 'Sube y Baja cambian la altura. La palanca avanza y gira' : 'Espacio sube y C baja. W avanza, A y D giran', 'vuelo'); }
   plata(n, motivo) { this.dinero = Math.max(0, Math.round(this.dinero + n)); this.ui?.plata(n, motivo); if (n) this.audio.moneda(); }
   /** Pide una foto: se copia del cuadro que se está por dibujar. */
   foto() { this.fotoPend = true; }
@@ -81,7 +83,7 @@ export class Juego {
   /** Brillos y conos de focos cuando oscurece; sirenas a toda hora. */
   #luces() {
     const E = this.efectos, c = this.mundo.cam.position, N = U.uNoche.value, t = this.tiempo; for (const v of this.flota.lista) { const dx = c.x - v.x, dz = c.z - v.z, d2 = dx * dx + dz * dz; if (d2 > 48000) continue; if (v.alarmaHasta && t > v.alarmaHasta) { v.alarmaHasta = 0; v.inter = 0; } const s = Math.sin(v.giro), k = Math.cos(v.giro), a = v.t, fr = (dx * s + dz * k) / Math.sqrt(d2 + 1), pon = (x, y, z, r, g, b, w) => E.brillo(v.x + k * x + s * z, v.y + y, v.z - s * x + k * z, r, g, b, w), hy = a.dosRuedas ? .85 : a.masa > 4000 ? .8 : .66;
-      if (v.luces & 8) { const f = Math.floor(t * 7) & 1; for (const l of [1, -1]) if ((l > 0) === !!f || a.aire) pon(l * a.w * .22, a.h + .1, a.dz ?? 0, f ? 3 : .2, .1, f ? .2 : 3.4, 1.5 + N * 1.4); } if (a.aire) { if (Math.sin(t * 5) > .8) pon(0, a.h, -a.L * .6, 3, .2, .1, 1.2); if (N > .1) pon(0, .7, a.L * .3, 2, 1.9, 1.6, 1.3); continue; }
+      if (v.luces & 8 && !a.aire) { const f = Math.floor(t * 7) & 1; for (const l of [1, -1]) if ((l > 0) === !!f) pon(l * a.w * .22, a.h + .1, a.dz ?? 0, f ? 3 : .2, .1, f ? .2 : 3.4, 1.5 + N * 1.4); } if (a.aire) { const en = (x, y, z, r, g, b, w) => { _v.set(x, y, z).applyQuaternion(v.grupo.quaternion); E.brillo(v.x + _v.x, v.y + _v.y, v.z + _v.z, r, g, b, w); }; if (Math.sin(t * 5) > .8) en(...a.cola, 3, .2, .1, .4 + N * .6); if (N > .1) { en(0, .8, a.L * .32, 2, 1.9, 1.6, 1.3); if (a.puntas) { const [x, y, z] = a.puntas; en(x, y, z, 1.8, .12, .06, .4); en(-x, y, z, .06, 1.8, .4, .4); } } continue; }
       if (v.luces & 1 && N > .05) { if (fr > -.1) for (const l of a.dosRuedas ? [0] : [1, -1]) pon(l * a.w * .37, hy, a.L / 2 + .04, 1.7 * N, 1.55 * N, 1.15 * N, .5 + .8 * Math.max(0, fr)); if (fr < .25) for (const l of a.dosRuedas ? [0] : [1, -1]) pon(l * a.w * .4, hy + .12, -a.L / 2 - .04, (v.luces & 2 ? 2.2 : .8) * N, .05, .03, v.luces & 2 ? .75 : .45); if (d2 < 12000) { _m.makeRotationY(v.giro).setPosition(v.x + s * a.L * .5, v.y + .12, v.z + k * a.L * .5); _q.makeScale(6.5, 1, 17); E.cono(_m.multiply(_q)); } } }
     if (N > .1) { if (this.fl !== this.ciudad.foco.x + this.ciudad.foco.z * 7) { this.fl = this.ciudad.foco.x + this.ciudad.foco.z * 7; this.farolas.length = 0; const q = this.ciudad.foco; for (const e of this.ciudad.celdas.values()) { if (!e.obj || Math.abs(e.x0 + 256 - q.x) > 420 || Math.abs(e.z0 + 256 - q.z) > 420) continue; const O = e.obj; for (let i = 0; i < O.length; i += 6) { const p = O[i]; if ((p !== OBJ.FAROL && p !== OBJ.POSTE) || O[i + 5] < 0) continue; const h = p === OBJ.FAROL ? [2.3, 8.66] : [1.76, 7.4], x = O[i + 1] + e.x0 + Math.sin(O[i + 4]) * h[0], z = O[i + 3] + e.z0 + Math.cos(O[i + 4]) * h[0], d = Math.hypot(x - q.x, z - q.z); if (d < 150) this.farolas.push([d, x, O[i + 2] + h[1], z]); } } this.farolas.sort((a, b) => a[0] - b[0]); this.farolas.length = Math.min(this.farolas.length, 130); } for (const [d, x, y, z] of this.farolas) { const f = N * Math.max(.15, 1 - d / 170); E.brillo(x, y, z, 1.5 * f, .95 * f, .45 * f, 1.5); } }
     if (E.foco) { const f = E.foco; E.foco = null; _m.makeRotationY(0).setPosition(f.x, f.y + .1, f.z - 3.5); _q.makeScale(7, 1, 7); E.cono(_m.multiply(_q)); }

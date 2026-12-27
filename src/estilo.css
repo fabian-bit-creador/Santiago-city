@@ -19,7 +19,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap
 .mapa{left:calc(16px + var(--sl));bottom:calc(16px + var(--sb));width:clamp(168px,19vw,252px)}
 .mapa canvas{display:block;width:100%;aspect-ratio:1.5;border:4px solid var(--ti);border-radius:10px 10px 0 0;background:#ece3ce}
 .letrero{background:#1b3f86;color:#fff;border:4px solid var(--ti);border-top:0;border-radius:0 0 10px 10px;padding:4px 10px 5px;line-height:1.15}
-.letrero b{display:block;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.letrero b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:16px;font-weight:700;overflow:hidden;text-wrap:balance}
 .letrero span{font-size:13px;opacity:.85}
 .barras{display:grid;gap:3px;margin-bottom:6px}
 .barras i{display:block;height:9px;background:rgba(15,12,9,.62);border-radius:5px;overflow:hidden;padding:2px}
@@ -92,7 +92,7 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .tactil .mapa{bottom:auto;top:calc(12px + var(--st));left:calc(12px + var(--sl));width:clamp(120px,21vw,190px)}.tactil .letrero span{display:none}
 .tactil .objetivo{left:50%;transform:translateX(-50%);top:calc(12px + var(--st));max-width:min(380px,44vw);padding:5px 11px 6px}.tactil .objetivo b{font-size:17px}.tactil .objetivo.no{transform:translate(-50%,-20px)}
 .tactil .avisos{left:50%;transform:translateX(-50%);top:calc(96px + var(--st))}
-.tactil .tablero{right:50%;transform:translateX(50%);bottom:calc(10px + var(--sb));text-align:center}.tactil .tablero b{font-size:34px}.tactil .tablero p{display:none}
+.tactil .tablero{right:50%;transform:translateX(50%);bottom:calc(10px + var(--sb));text-align:center}.tactil .tablero b{font-size:34px}.tactil .tablero:not(.aire) p{display:none}
 .tactil .accion{bottom:calc(126px + var(--sb));padding:11px 18px}.tactil .accion kbd{display:none}
 .tactil .sub{bottom:calc(14px + var(--sb));width:min(560px,calc(100vw - 380px))}
 .menutactil{position:absolute;display:none;right:calc(12px + var(--sr));top:calc(66px + var(--st));gap:8px;transition:top .2s,opacity .2s}.tactil .menutactil{display:flex}#ui:has(.estrellas.si) .menutactil{top:calc(98px + var(--st))}
@@ -128,7 +128,7 @@ kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 
 .menu button small{display:block;font:500 15px/1.3 var(--txt);letter-spacing:0}
 .menu button:disabled{opacity:.55;pointer-events:none}
 .fila{display:flex;flex-wrap:wrap;gap:10px}.menu .fila button{min-width:0;min-height:44px;font-size:19px;padding:7px 15px 8px}.menu .fila button:hover,.menu .fila button:focus-visible{transform:translateY(-2px)}
-.cerrar{position:absolute;right:calc(14px + var(--sr));top:calc(14px + var(--st));width:46px;height:46px;border-radius:9px;border:3px solid var(--ti);background:var(--pa);font:700 22px/1 var(--txt);z-index:4;color:var(--ti)}
+.cerrar{position:absolute;right:calc(14px + var(--sr));top:calc(14px + var(--st));width:46px;height:46px;border-radius:9px;border:3px solid var(--ti);background:var(--pa);font:700 22px/1 var(--txt);z-index:4;color:var(--ti)}.panel>.cerrar{position:fixed}
 .pausa{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:clamp(20px,4vw,60px);padding:calc(34px + var(--st)) calc(5vw + var(--sr)) 34px calc(5vw + var(--sl));align-items:start;min-height:100%}
 .pausa .hoja{background:var(--pa);border-radius:10px;border:3px solid var(--ti);padding:20px 24px;max-width:640px}
 .pausa h2.t{color:#fff;margin-bottom:16px}
@@ -201,6 +201,8 @@ dl.datos{display:grid;grid-template-columns:auto 1fr;gap:5px 18px;margin:12px 0 
 /* Portada */
 .portada{background:none;pointer-events:none;display:grid;grid-template-columns:minmax(0,1fr);align-content:safe center;overflow:auto;gap:16px;padding:calc(20px + var(--st)) calc(5vw + var(--sr)) calc(20px + var(--sb)) calc(5vw + var(--sl))}
 .portada>*{pointer-events:auto}
+/* Con un panel abierto encima, la portada no asoma detrás */
+#ui:has(.panel:not(.portada):not(.eleccion)) .portada{visibility:hidden}
 .titulo{justify-self:start;padding:13px 26px 15px;transform:rotate(-1.6deg);max-width:min(620px,100%)}
 .titulo::before,.titulo::after{content:"";position:absolute;top:7px;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#8d8d85 60%,#4d4b45)}.titulo::before{left:8px}.titulo::after{right:8px}
 .titulo h1{margin:0;font:400 clamp(39px,min(7.6vw,12vh),86px)/.93 var(--gordo);text-shadow:.045em .045em 0 var(--ro)}

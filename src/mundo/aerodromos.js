@@ -3,11 +3,11 @@
 
 /** a y b son los dos extremos; n[0] es el número que se lee parado en a mirando hacia b. */
 export const PISTAS = [
-  { id: 'pudahuelOeste', n: ['35L', '17R'], a: [-13752, -4083], b: [-13922, -7880], w: 45, comercial: true },
-  { id: 'pudahuelEste', n: ['35R', '17L'], a: [-12171, -3679], b: [-12340, -7421], w: 55, comercial: true },
-  { id: 'tobalaba', n: ['01', '19'], a: [9850, 2004], b: [10108, 923], w: 22 },
-  { id: 'bosque', n: ['21', '03'], a: [-2752, 12386], b: [-3632, 13980], w: 30 },
-  { id: 'vitacura', n: ['08', '26'], a: [6403, -6860], b: [6943, -6962], w: 18 },
+  { id: 'pudahuelOeste', nom: 'Aeropuerto de Santiago', n: ['35L', '17R'], a: [-13752, -4083], b: [-13922, -7880], w: 45, comercial: true },
+  { id: 'pudahuelEste', nom: 'Aeropuerto de Santiago', n: ['35R', '17L'], a: [-12171, -3679], b: [-12340, -7421], w: 55, comercial: true },
+  { id: 'tobalaba', nom: 'Aeródromo Tobalaba', n: ['01', '19'], a: [9850, 2004], b: [10108, 923], w: 22 },
+  { id: 'bosque', nom: 'Base Aérea El Bosque', n: ['21', '03'], a: [-2752, 12386], b: [-3632, 13980], w: 30 },
+  { id: 'vitacura', nom: 'Aeródromo Vitacura', n: ['08', '26'], a: [6403, -6860], b: [6943, -6962], w: 18 },
 ];
 for (const p of PISTAS) { const dx = p.b[0] - p.a[0], dz = p.b[1] - p.a[1]; p.L = Math.hypot(dx, dz); p.fx = dx / p.L; p.fz = dz / p.L; p.giro = Math.atan2(dx, dz); }
 
@@ -17,12 +17,17 @@ export const PUESTOS = [[-13202, -4487, 0.87, 0], [-13208, -4355, 3.58, 0], [-13
 /** Punto de una pista a s metros del extremo a y d metros a la derecha, mirando hacia b (o al revés). */
 export function enPista(id, s, d = 0, alReves = false) { const p = PISTAS.find((q) => q.id === id); return { x: p.a[0] + p.fx * s - p.fz * d, z: p.a[1] + p.fz * s + p.fx * d, giro: p.giro + (alReves ? Math.PI : 0) }; }
 
+/** ¿Está este punto sobre el pavimento de una pista? No depende de que la ciudad haya cargado. */
+export function sobrePista(x, z, m = 2) { for (const p of PISTAS) { const dx = x - p.a[0], dz = z - p.a[1], s = dx * p.fx + dz * p.fz; if (s > -25 && s < p.L + 25 && Math.abs(dz * p.fx - dx * p.fz) < p.w / 2 + m) return true; } return false; }
+
 const PUDAHUEL = [-14150, -8000, -11950, -3450], ISLA = [-13230, -5130, -12790, -3400], dentro = (r, x, z, m = 0) => x > r[0] - m && z > r[1] - m && x < r[2] + m && z < r[3] + m;
 /** 0 nada; 1 campo de vuelo, sin árboles ni postes; 2 accesos y terminal. */
 export function aerodromo(x, z) {
   if (dentro(PUDAHUEL, x, z)) return dentro(ISLA, x, z) ? 2 : 1;
   for (const p of PISTAS) { const dx = x - p.a[0], dz = z - p.a[1], s = dx * p.fx + dz * p.fz, d = Math.abs(-dx * p.fz + dz * p.fx); if (s > -140 && s < p.L + 140 && d < (p.comercial ? 200 : 62)) return 1; } return 0;
 }
+/** Nombre del aeródromo en que está este punto, o null. */
+export function campoEn(x, z) { for (const p of PISTAS) { const dx = x - p.a[0], dz = z - p.a[1], s = dx * p.fx + dz * p.fz; if (s > -100 && s < p.L + 100 && Math.abs(dz * p.fx - dx * p.fz) < (p.comercial ? 200 : 75)) return p.nom; } return null; }
 /** ¿Toca esta celda algún aeródromo? */
 export function hayAerodromo(x0, z0, lado) {
   if (dentro(PUDAHUEL, x0 + lado / 2, z0 + lado / 2, lado / 2 + 10)) return true;

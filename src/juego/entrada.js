@@ -28,9 +28,9 @@ export class Entrada {
   boton(a, si) { if (si) { this.tac.add(a); this.nuevas.add(a); } else this.tac.delete(a); }
 
   leer() {
-    const h = (a) => this.hay(a), eje = (a, b) => (h(a) ? 1 : 0) - (h(b) ? 1 : 0); this.mx = eje('der', 'izq') + this.jx; this.my = eje('adelante', 'atras') + this.jy; this.fx = eje('fDer', 'fIzq'); this.fy = eje('fArriba', 'fAbajo'); this.gas = this.freno = 0;
+    const h = (a) => this.hay(a), eje = (a, b) => (h(a) ? 1 : 0) - (h(b) ? 1 : 0); this.mx = eje('der', 'izq') + this.jx; this.my = eje('adelante', 'atras') + this.jy; this.fx = eje('fDer', 'fIzq'); this.fy = eje('fArriba', 'fAbajo'); this.wy = eje('adelante', 'atras'); this.py = 0; this.gas = this.freno = 0;
     let g = null; try { for (const q of navigator.getGamepads?.() || []) if (q?.connected && q.mapping === 'standard') { g = q; break; } } catch { /* sin permiso */ }
-    if (g) { const z = (v) => (Math.abs(v) < .16 ? 0 : (v - Math.sign(v) * .16) / .84), B = [['saltar', 0], ['subir', 3], ['usar', 2], ['radio', 14], ['bocina', 10], ['atacar', 5], ['arma', 15], ['pausa', 9], ['mapa', 8], ['correr', 1], ['luces', 13], ['vista', 12], ['apuntar', 4]]; this.mx += z(g.axes[0]); this.my -= z(g.axes[1]); this.lx += z(g.axes[2]) * 15; this.ly += z(g.axes[3]) * 11; this.gas = g.buttons[7].value; this.freno = g.buttons[6].value; this.gp ||= new Set(); for (const [a, i] of B) { const p = g.buttons[i]?.pressed; if (p && !this.gp.has(a)) { this.gp.add(a); this.nuevas.add(a); } else if (!p) this.gp.delete(a); } }
+    if (g) { const z = (v) => (Math.abs(v) < .16 ? 0 : (v - Math.sign(v) * .16) / .84), B = [['saltar', 0], ['subir', 3], ['usar', 2], ['radio', 14], ['bocina', 10], ['atacar', 5], ['arma', 15], ['pausa', 9], ['mapa', 8], ['correr', 1], ['luces', 13], ['vista', 12], ['apuntar', 4]]; this.mx += z(g.axes[0]); this.my -= z(g.axes[1]); this.py -= z(g.axes[1]); this.lx += z(g.axes[2]) * 15; this.ly += z(g.axes[3]) * 11; this.gas = g.buttons[7].value; this.freno = g.buttons[6].value; this.gp ||= new Set(); for (const [a, i] of B) { const p = g.buttons[i]?.pressed; if (p && !this.gp.has(a)) { this.gp.add(a); this.nuevas.add(a); } else if (!p) this.gp.delete(a); } }
     this.mx = Math.max(-1, Math.min(1, this.mx)); this.my = Math.max(-1, Math.min(1, this.my));
   }
   hay(a) { return this.k.has(a) || this.tac.has(a) || !!this.gp?.has(a); }
