@@ -4,7 +4,7 @@ import { OBJ } from '../mundo/obrero.js';
 import { ORDEN_MOVIL } from '../mundo/materiales.js';
 
 // radio, alto, se rompe
-const FIJO = { [OBJ.PARADERO]: [.55, 2.4, 1], [OBJ.SEMAFORO]: [.13, 5, 1], [OBJ.FAROL]: [.13, 8, 1], [OBJ.POSTE]: [.2, 9, 0], [OBJ.TORRE_ALTA]: [1.6, 30, 0], [OBJ.FUENTE]: [2.2, 1.2, 0], [OBJ.ESCULTURA]: [.9, 3, 0], [OBJ.BANCA]: [.5, .5, 1], [OBJ.ANTENA]: [.8, 30, 0], [OBJ.KIOSCO]: [1.35, 2.6, 0], [OBJ.BASURERO]: [.28, 1, 1], [OBJ.CONTENEDOR]: [.85, 1.3, 1] };
+const FIJO = { [OBJ.PARADERO]: [.55, 2.4, 1], [OBJ.SEMAFORO]: [.13, 5, 1], [OBJ.FAROL]: [.13, 8, 1], [OBJ.POSTE]: [.2, 9, 0], [OBJ.TORRE_ALTA]: [1.6, 30, 0], [OBJ.FUENTE]: [2.2, 1.2, 0], [OBJ.ESCULTURA]: [.9, 3, 0], [OBJ.BANCA]: [.5, .5, 1], [OBJ.ANTENA]: [.8, 30, 0], [OBJ.KIOSCO]: [1.35, 2.6, 0], [OBJ.CARRITO]: [.55, 1.3, 1], [OBJ.BASURERO]: [.28, 1, 1], [OBJ.CONTENEDOR]: [.85, 1.3, 1] };
 
 export class Obstaculos {
   constructor(ciudad, escena) { this.ciudad = ciudad; this.escena = escena; this.indice = new WeakMap(); this.sueltos = []; }

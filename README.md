@@ -11,7 +11,7 @@ Es una obra de ficción: los personajes, las bandas, las empresas y los diálogo
 - **La ciudad**: 37 × 46 km, 45 comunas y cerca de 1,27 millones de edificios en su lugar, con sus calles, relieve, parques, canales y cordillera. Solo se carga lo que está cerca del jugador.
 - **Lugares icónicos hechos a mano**: La Moneda, la Catedral, la Biblioteca Nacional, el Bellas Artes, la Estación Mapocho, la Estación Central, la Costanera, el cerro San Cristóbal, los estadios, el Templo Bahá'í y otros.
 - **Historia**: ocho misiones y cinco casos con pistas, fotos, entrevistas, deducciones y decisiones que cambian lo que pasa después.
-- **Vida de barrio**: Metro, taxis, micros, kioscos, trabajos, 23 postales, 30 volantines y una policía que persigue.
+- **Vida de barrio**: Metro, taxis, micros, kioscos, carritos de sopaipillas, trabajos, 23 postales, 30 volantines y una policía que persigue.
 - **Conversación libre**: se puede hablar con la gente de la calle. Dentro de Claude responde una IA; fuera de ahí responden frases escritas.
 
 ## Cómo jugarlo en tu computador

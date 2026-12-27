@@ -27,6 +27,8 @@ export class Policia {
   cerca(p, o, D) {
     const j = this.j; if (o !== j.jug || !j.jug.vivo) return false; const v = o.auto, vel = v ? Math.hypot(v.vx, v.vz) : Math.hypot(o.vx, o.vz); if (this.nivel >= 3 || j.jug.apunta > .5) { if (D > 3) return false; } if (D < (v ? 3 : 2.1) && vel < 1.6) { this.arr += j.dt * (o.caido > 0 ? 2.5 : 1); this.tocando = .3; if (this.arr > .3 && !(p.mudo > j.gente.t)) j.gente.decir(p, 'policia', 1.6); if (this.arr > (v ? 3 : 2.1)) this.#detener(); return true; } return false;
   }
+  /** Con 1 o 2 estrellas, si te golpean hasta el límite te reducen en vez de matarte. */
+  reducir() { if (this.activa && this.nivel && this.nivel < 3) this.#detener(); }
   #detener() { this.arr = 0; if (this.j.detenido) this.j.detenido(); }
 
   #llegar(t) { // una patrulla nueva por una calle a la vuelta de donde te vieron por última vez

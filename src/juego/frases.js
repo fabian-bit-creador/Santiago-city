@@ -13,6 +13,7 @@ export const FRASES = {
   policia: ['¡Alto ahí!', '¡Manos arriba!', '¡Deténgase, Policía Metropolitana!', '¡Al suelo!', '¡No se mueva!', '¡Lo tenemos rodeado!'],
   policiaLibre: ['Circule, por favor.', 'Todo tranquilo por acá.', 'Documentos al día, ¿cierto?', 'Cuide sus pertenencias.'],
   feria: ['¡Lleve la palta, casera!', '¡Tomate a luca el kilo!', '¡Caserito, pruebe la frutilla!', '¡A luca, a luca, a luca!', '¡Rica la sandía calada!'],
+  sopaipillas: ['¡Sopaipillas, calentitas las sopaipillas!', '¡Con pebre, con ají, con mostaza!', '¡Dos por luca, caserito!', '¡Pa’l frío no hay como la sopaipilla!', '¡Recién saliditas!'],
   bandaCalma: ['¿Qué mirái?', 'Acá manda la casa, compadre.', 'Pasa piola no más.', '¿Se te perdió algo?', 'Buena, buena... camina no más.'],
   bandaPelea: ['¡Te equivocaste de barrio!', '¡Agárrenlo!', '¡Nadie se mete con nosotros!', '¡Ahora cobramos!'],
   noche: ['Hace frío, ¿ah?', 'Ya no pasa ni un alma.', 'Me voy pa la casa.', 'Cuidado a esta hora, joven.'],

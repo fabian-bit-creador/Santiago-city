@@ -364,12 +364,13 @@ function estructuras(propias, alt, m, occ, cerca, polis, vias) {
 }
 
 // Objetos de la calle: [tipo, x, y, z, giro, variante]
-export const OBJ = { PARADERO: 1, SEMAFORO: 2, FAROL: 4, POSTE: 5, TORRE_ALTA: 6, FUENTE: 7, ESCULTURA: 8, BANCA: 9, ANTENA: 10, KIOSCO: 12, BASURERO: 13, CONTENEDOR: 14, JUEGOS: 15, ARCO: 16 };
+export const OBJ = { PARADERO: 1, SEMAFORO: 2, FAROL: 4, POSTE: 5, TORRE_ALTA: 6, FUENTE: 7, ESCULTURA: 8, BANCA: 9, ANTENA: 10, KIOSCO: 12, BASURERO: 13, CONTENEDOR: 14, JUEGOS: 15, ARCO: 16, CARRITO: 17 };
 
 function detalles(c, vias, propias, alt, occ, en, ox, oz, cerca, polis) {
   const A = [], At = [], obj = [], aut = [], seg = [], cer = new Malla({ A: 1, N: 1, T: 1 }, 2048), cab = new Malla({ A: 1 }, 2048);
   const aer = hayAerodromo(ox, oz, CELDA), libreDeAvion = (x, z) => !aer || aerodromo(x + ox, z + oz) !== 1;
   const arbol = (x, z, esp, esc) => { if (!libreDeAvion(x, z)) return; const r = Math.floor(azar(x * 16 + ox, z * 16 + oz, 3) * 256); A.push(x, alt(x, z), z, esc); At.push(esp, r, Math.floor(azar(r, x * 8, 5) * 256), 0); };
+  const despejado = (x, z, r) => { for (let i = 0; i < A.length; i += 4) if (Math.hypot(A[i] - x, A[i + 2] - z) < r) return false; for (let i = 0; i < obj.length; i += 6) if (Math.hypot(obj[i + 1] - x, obj[i + 3] - z) < r) return false; return true; };
   const ESC = [9, 6.4, 5, 10, 11, 11, 13, 8, 7, 2, 4, 15];
   for (let i = 0; i < c.nT; i++) { const x = (c.tx[i] / 65535) * CELDA, z = (c.tz[i] / 65535) * CELDA, q = en(x, z); if (q === S.EDIFICIO || q === S.CALLE) continue; const e = Math.min(11, c.tk[i] >> 4); arbol(x, z, e, Math.max(ESC[e] * .7, Math.min(ESC[e] * 1.5, (c.tk[i] & 15) * 2))); }
   const mapeados = c.nT > 60;
@@ -418,6 +419,11 @@ function detalles(c, vias, propias, alt, occ, en, ox, oz, cerca, polis) {
       if (farol && v.c <= 3 && v.w > 14) { const [a, b] = punto(s + sep / 2, -l * (hw + .42)), o = en(a, b); if (o !== 1 && o !== 2 && o !== 255) obj.push(OBJ.FAROL, a, alt(a, b) + .15, b, gy + Math.PI, hs & 255); }
     }
     if (L > 60 && (nv === 3 && v.c >= 3 ? azar(hs, 77) < .5 : v.c >= 2 && v.c <= 4 && azar(hs, 77) < .2)) { const [x, z, tx, tz] = punto(L * .5, -l * (hw + sv * .5)); if (en(x, z) === S.VEREDA && sv > 3) obj.push(OBJ.KIOSCO, x, alt(x, z) + .15, z, Math.atan2(-tz * -l, tx * -l), hs & 255); }
+    // Carritos de sopaipillas: caben en las veredas de barrio, donde un kiosco no entra
+    if (nv < 2 && v.c >= 3 && v.c <= 5 && sv >= 1.7 && L > 36 && azar(wx, wz, 79) < (v.c === 5 ? .07 : .34)) for (const f of [.34, .44, .56, .66, .25]) {
+      const [x, z, tx, tz] = punto(L * f, -l * (hw + .55)); if (en(x, z) !== S.VEREDA || !despejado(x, z, 1.7)) continue;
+      obj.push(OBJ.CARRITO, x, alt(x, z) + .15, z, Math.atan2(tz * l, -tx * l), hs & 255); break;
+    }
     if (nv === 0 && v.c === 5 && azar(hs, 78) < .25) { const [x, z, tx, tz] = punto(Math.min(L - 3, m0 + 3), -l * (hw - .9)); obj.push(OBJ.CONTENEDOR, x, alt(x, z), z, Math.atan2(tx, tz), hs & 255); }
   }
   // Parques y cerros: árboles sobre una grilla con ruido, si el mapa no los trae
