@@ -31,6 +31,8 @@ export class Mundo {
     U.uRuido.value = texRuido(); U.uLetras.value = texLetreros(); U.uHojas.value = texHojas(); U.uMural.value = texMurales();
     this.sat = tx(sat, 8); this.cielo = new Cielo({ lejos: this.lejos, cerca: this.cerca, meta, rel, sat: this.sat, cordillera: tx(cor, 8), calidad: this.cal }); this.ciudad = new Ciudad({ escena: this.cerca, cielo: this.cielo, meta, rel, sat: this.sat, calidad: this.cal, base: b, msaa: this.cal.msaa }); this.hitos = new Hitos({ cerca: this.cerca, lejos: this.lejos, meta, rel, ciudad: this.ciudad }); this.aeropuertos = new Aeropuertos({ cerca: this.cerca, rel, ciudad: this.ciudad, material: this.hitos.mp }); avance(1);
   }
+  /** Acorta las distancias de dibujo un escalón, sin bajar de las de calidad baja. Devuelve si quedaba algo que acortar. */
+  aliviar() { const c = this.cal, b = CALIDADES.baja; let hay = false; for (const k of ['cerca', 'medio', 'radioArbol', 'radioObj']) if (c[k] > b[k]) { c[k] = Math.max(b[k], Math.round(c[k] * .8)); hay = true; } return hay; }
   ajustar() { const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.cal.dpr) * this.escala); this.r.setSize(w, h, false); for (const c of [this.cam, this.camL]) { c.aspect = w / h; c.updateProjectionMatrix(); } }
   dibujar() {
     const c = this.cam, l = this.camL, r = this.r; l.position.copy(c.position); l.quaternion.copy(c.quaternion); if (l.fov !== c.fov) { l.fov = c.fov; l.updateProjectionMatrix(); } U.uAncho.value = (2 * Math.tan((c.fov * Math.PI) / 360)) / (this.h * r.getPixelRatio());
